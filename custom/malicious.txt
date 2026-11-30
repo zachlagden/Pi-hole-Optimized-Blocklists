@@ -180,3 +180,11 @@ novugs.com
 # 'suspected phishing' (website-controlled heuristic, not an authenticated provider warning). (#201,
 # PR #222)
 ||kenzwin.com^
+# top-play.cc: found while triaging this issue. VT 18/92 for top-play.cc incl. BitDefender, ESET,
+# Forcepoint ThreatSeeker, Fortinet; registered 2026-03-02; HTTP 403 at https://top-play.cc/: page
+# supplied title 'Suspected Phishing | Cloudflare'; matched substring 'suspected phishing' (website-
+# controlled heuristic, not an authenticated provider warning); HTTP 403 at https://top-
+# play.cc/api/mammoth/auth/check: page supplied title 'Suspected Phishing | Cloudflare'; matched
+# substring 'suspected phishing' (website-controlled heuristic, not an authenticated provider
+# warning). (#202, PR #223)
+||top-play.cc^
