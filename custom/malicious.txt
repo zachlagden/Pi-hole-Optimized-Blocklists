@@ -209,5 +209,5 @@ novugs.com
 # ESET, Forcepoint ThreatSeeker, Fortinet; registered 2026-02-24. (#208, PR #229)
 ||first-casino.cc^
 # cachewin.com: found while triaging this issue. VT 12/92 for cachewin.com incl. BitDefender,
-# Forcepoint ThreatSeeker, Fortinet, G-Data; registered 2026-11-01. (#209)
+# Forcepoint ThreatSeeker, Fortinet, G-Data; registered 2026-11-01. (#209, PR #230)
 ||cachewin.com^
