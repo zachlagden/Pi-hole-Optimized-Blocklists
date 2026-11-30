@@ -172,5 +172,5 @@ novugs.com
 # controlled heuristic, not an authenticated provider warning). (#199, PR #220)
 ||aurelon.cc^
 # applemarketupdate.asia: found while triaging this issue. VT 12/92 for applemarketupdate.asia incl.
-# BitDefender, ESET, Forcepoint ThreatSeeker, Fortinet; registered 2023-03-13. (#200)
+# BitDefender, ESET, Forcepoint ThreatSeeker, Fortinet; registered 2023-03-13. (#200, PR #221)
 ||applemarketupdate.asia^
