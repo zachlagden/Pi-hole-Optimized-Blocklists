@@ -155,3 +155,9 @@ novugs.com
 # novabet.me: found while triaging this issue. VT 9/92 for novabet.me incl. BitDefender, Forcepoint
 # ThreatSeeker, Fortinet, G-Data. (#196, PR #217)
 ||novabet.me^
+# losangeleswin.info: found while triaging this issue. VT 17/92 for losangeleswin.info incl.
+# BitDefender, ESET, Forcepoint ThreatSeeker, Fortinet; registered 2026-04-05; HTTP 403 at
+# https://losangeleswin.info/: page supplied title 'Suspected Phishing | Cloudflare'; matched
+# substring 'suspected phishing' (website-controlled heuristic, not an authenticated provider
+# warning). (#197, PR #218)
+||losangeleswin.info^
