@@ -198,5 +198,5 @@ novugs.com
 # Forcepoint ThreatSeeker, Fortinet, G-Data; registered 2026-05-21. (#205, PR #226)
 ||royalcore.net^
 # slotgolden.cc: found while triaging this issue. VT 19/92 for slotgolden.cc incl. BitDefender,
-# ESET, Emsisoft, Forcepoint ThreatSeeker; registered 2026-01-10. (#206)
+# ESET, Emsisoft, Forcepoint ThreatSeeker; registered 2026-01-10. (#206, PR #227)
 ||slotgolden.cc^
