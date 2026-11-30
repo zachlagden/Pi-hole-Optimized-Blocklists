@@ -215,5 +215,5 @@ novugs.com
 # Forcepoint ThreatSeeker, Fortinet; registered 2026-11-01. (#210, PR #231)
 ||cinchwin.com^
 # sabrewin.com: found while triaging this issue. VT 16/92 for sabrewin.com incl. BitDefender, ESET,
-# Forcepoint ThreatSeeker, G-Data; registered 2026-11-01. (#211)
+# Forcepoint ThreatSeeker, G-Data; registered 2026-11-01. (#211, PR #232)
 ||sabrewin.com^
