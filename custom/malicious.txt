@@ -214,3 +214,6 @@ novugs.com
 # cinchwin.com: found while triaging this issue. VT 15/92 for cinchwin.com incl. BitDefender, ESET,
 # Forcepoint ThreatSeeker, Fortinet; registered 2026-11-01. (#210, PR #231)
 ||cinchwin.com^
+# sabrewin.com: found while triaging this issue. VT 16/92 for sabrewin.com incl. BitDefender, ESET,
+# Forcepoint ThreatSeeker, G-Data; registered 2026-11-01. (#211)
+||sabrewin.com^
