@@ -186,5 +186,5 @@ novugs.com
 # controlled heuristic, not an authenticated provider warning); HTTP 403 at https://top-
 # play.cc/api/mammoth/auth/check: page supplied title 'Suspected Phishing | Cloudflare'; matched
 # substring 'suspected phishing' (website-controlled heuristic, not an authenticated provider
-# warning). (#202)
+# warning). (#202, PR #223)
 ||top-play.cc^
