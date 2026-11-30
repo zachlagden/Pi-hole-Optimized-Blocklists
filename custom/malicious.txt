@@ -164,5 +164,5 @@ novugs.com
 # alpha-play.cc: found while triaging this issue. VT 19/92 for alpha-play.cc incl. BitDefender,
 # ESET, Emsisoft, Forcepoint ThreatSeeker; registered 2026-03-05; HTTP 403 at https://alpha-
 # play.cc/: page supplied title 'Suspected Phishing | Cloudflare'; matched substring 'suspected
-# phishing' (website-controlled heuristic, not an authenticated provider warning). (#198)
+# phishing' (website-controlled heuristic, not an authenticated provider warning). (#198, PR #219)
 ||alpha-play.cc^
