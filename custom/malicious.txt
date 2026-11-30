@@ -153,5 +153,5 @@ novugs.com
 # Forcepoint ThreatSeeker, Fortinet; registered 2026-11-17. (#195, PR #216)
 ||curswin.com^
 # novabet.me: found while triaging this issue. VT 9/92 for novabet.me incl. BitDefender, Forcepoint
-# ThreatSeeker, Fortinet, G-Data. (#196)
+# ThreatSeeker, Fortinet, G-Data. (#196, PR #217)
 ||novabet.me^
