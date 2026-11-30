@@ -194,3 +194,6 @@ novugs.com
 # maga-win.com: found while triaging this issue. VT 17/92 for maga-win.com incl. BitDefender, ESET,
 # Forcepoint ThreatSeeker, Fortinet; registered 2026-03-22. (#204, PR #225)
 ||maga-win.com^
+# royalcore.net: found while triaging this issue. VT 13/92 for royalcore.net incl. BitDefender,
+# Forcepoint ThreatSeeker, Fortinet, G-Data; registered 2026-05-21. (#205, PR #226)
+||royalcore.net^
