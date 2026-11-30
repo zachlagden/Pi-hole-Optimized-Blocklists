@@ -200,3 +200,8 @@ novugs.com
 # slotgolden.cc: found while triaging this issue. VT 19/92 for slotgolden.cc incl. BitDefender,
 # ESET, Emsisoft, Forcepoint ThreatSeeker; registered 2026-01-10. (#206, PR #227)
 ||slotgolden.cc^
+# lrwin.cc: found while triaging this issue. VT 20/92 for lrwin.cc incl. BitDefender, ESET,
+# Emsisoft, Forcepoint ThreatSeeker; registered 2026-01-22; HTTP 403 at https://lrwin.cc/: page
+# supplied title 'Suspected Phishing | Cloudflare'; matched substring 'suspected phishing' (website-
+# controlled heuristic, not an authenticated provider warning). (#207)
+||lrwin.cc^
