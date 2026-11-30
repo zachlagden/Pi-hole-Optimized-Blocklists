@@ -146,3 +146,6 @@ novugs.com
 # pictures-cdn.is: found while triaging this issue. VT 1/92 for pictures-cdn.is; registered
 # 2026-01-18. (#193, PR #214)
 ||pictures-cdn.is^
+# winnerslive.at: found while triaging this issue. VT 14/92 for winnerslive.at incl. BitDefender,
+# ESET, Forcepoint ThreatSeeker, Fortinet. (#194, PR #215)
+||winnerslive.at^
