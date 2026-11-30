@@ -206,5 +206,5 @@ novugs.com
 # controlled heuristic, not an authenticated provider warning). (#207, PR #228)
 ||lrwin.cc^
 # first-casino.cc: found while triaging this issue. VT 15/92 for first-casino.cc incl. BitDefender,
-# ESET, Forcepoint ThreatSeeker, Fortinet; registered 2026-02-24. (#208)
+# ESET, Forcepoint ThreatSeeker, Fortinet; registered 2026-02-24. (#208, PR #229)
 ||first-casino.cc^
