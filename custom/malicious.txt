@@ -218,5 +218,5 @@ novugs.com
 # Forcepoint ThreatSeeker, G-Data; registered 2026-11-01. (#211, PR #232)
 ||sabrewin.com^
 # wispwin.com: found while triaging this issue. VT 17/92 for wispwin.com incl. BitDefender, ESET,
-# Forcepoint ThreatSeeker, Fortinet; registered 2026-10-27. (#212)
+# Forcepoint ThreatSeeker, Fortinet; registered 2026-10-27. (#212, PR #233)
 ||wispwin.com^
