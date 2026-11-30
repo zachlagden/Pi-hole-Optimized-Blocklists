@@ -188,3 +188,6 @@ novugs.com
 # substring 'suspected phishing' (website-controlled heuristic, not an authenticated provider
 # warning). (#202, PR #223)
 ||top-play.cc^
+# luckyrizon.com: found while triaging this issue. VT 15/92 for luckyrizon.com incl. BitDefender,
+# ESET, Forcepoint ThreatSeeker, Fortinet; registered 2026-01-07. (#203, PR #224)
+||luckyrizon.com^
