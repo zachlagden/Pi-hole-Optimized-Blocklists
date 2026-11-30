@@ -149,3 +149,6 @@ novugs.com
 # winnerslive.at: found while triaging this issue. VT 14/92 for winnerslive.at incl. BitDefender,
 # ESET, Forcepoint ThreatSeeker, Fortinet. (#194, PR #215)
 ||winnerslive.at^
+# curswin.com: found while triaging this issue. VT 16/92 for curswin.com incl. BitDefender, ESET,
+# Forcepoint ThreatSeeker, Fortinet; registered 2026-11-17. (#195)
+||curswin.com^
