@@ -197,3 +197,6 @@ novugs.com
 # royalcore.net: found while triaging this issue. VT 13/92 for royalcore.net incl. BitDefender,
 # Forcepoint ThreatSeeker, Fortinet, G-Data; registered 2026-05-21. (#205, PR #226)
 ||royalcore.net^
+# slotgolden.cc: found while triaging this issue. VT 19/92 for slotgolden.cc incl. BitDefender,
+# ESET, Emsisoft, Forcepoint ThreatSeeker; registered 2026-01-10. (#206)
+||slotgolden.cc^
