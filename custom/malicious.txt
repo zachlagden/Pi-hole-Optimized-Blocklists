@@ -191,3 +191,6 @@ novugs.com
 # luckyrizon.com: found while triaging this issue. VT 15/92 for luckyrizon.com incl. BitDefender,
 # ESET, Forcepoint ThreatSeeker, Fortinet; registered 2026-01-07. (#203, PR #224)
 ||luckyrizon.com^
+# maga-win.com: found while triaging this issue. VT 17/92 for maga-win.com incl. BitDefender, ESET,
+# Forcepoint ThreatSeeker, Fortinet; registered 2026-03-22. (#204)
+||maga-win.com^
