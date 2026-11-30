@@ -143,3 +143,6 @@ novugs.com
 # gambler-partners.is: found while triaging this issue. VT 15/92 for gambler-partners.is incl.
 # BitDefender, ESET, Forcepoint ThreatSeeker, Fortinet; registered 2025-09-29. (#192, PR #213)
 ||gambler-partners.is^
+# pictures-cdn.is: found while triaging this issue. VT 1/92 for pictures-cdn.is; registered
+# 2026-01-18. (#193, PR #214)
+||pictures-cdn.is^
