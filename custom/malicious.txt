@@ -166,3 +166,8 @@ novugs.com
 # play.cc/: page supplied title 'Suspected Phishing | Cloudflare'; matched substring 'suspected
 # phishing' (website-controlled heuristic, not an authenticated provider warning). (#198, PR #219)
 ||alpha-play.cc^
+# aurelon.cc: found while triaging this issue. VT 19/92 for aurelon.cc incl. BitDefender, ESET,
+# Forcepoint ThreatSeeker, Fortinet; registered 2026-03-02; HTTP 403 at https://aurelon.cc/: page
+# supplied title 'Suspected Phishing | Cloudflare'; matched substring 'suspected phishing' (website-
+# controlled heuristic, not an authenticated provider warning). (#199, PR #220)
+||aurelon.cc^
