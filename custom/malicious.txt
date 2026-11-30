@@ -152,3 +152,6 @@ novugs.com
 # curswin.com: found while triaging this issue. VT 16/92 for curswin.com incl. BitDefender, ESET,
 # Forcepoint ThreatSeeker, Fortinet; registered 2026-11-17. (#195, PR #216)
 ||curswin.com^
+# novabet.me: found while triaging this issue. VT 9/92 for novabet.me incl. BitDefender, Forcepoint
+# ThreatSeeker, Fortinet, G-Data. (#196)
+||novabet.me^
