@@ -138,5 +138,5 @@ novugs.com
 ||rchobbykorting.com^
 ||thermosfleskorting.com^
 # kavewin.com: found while triaging this issue. VT 4/92 for kavewin.com; registered 2026-09-15.
-# (#190)
+# (#190, PR #191)
 ||kavewin.com^
