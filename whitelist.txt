@@ -1,5 +1,5 @@
 # Zach's Lists - Default Whitelist
-# Last Updated: 18/12/2026 - Allowlisted googlebot.com (#235)
+# Last Updated: 18/12/2026 - Allowlisted edhrec-cloudflare.com (#239)
 #
 # A bare entry also allows every subdomain. For a shared hosting platform (GitHub Pages, S3,
 # Cloud Storage, CDN edge hostnames) that would unblock every customer site on it, including
@@ -1036,6 +1036,10 @@ fcheats.com
 # web servers look up to verify the crawler. The reported host is no longer in the current lists,
 # and this entry keeps the whole domain out of future builds. (#235, PR #242)
 googlebot.com
+
+# edhrec-cloudflare.com: edhrec-cloudflare.com serves EDHREC's card images: card-images.edhrec.com
+# is a CNAME to card-images.edhrec-cloudflare.com. Only 1Hosts Lite lists it. (#239)
+edhrec-cloudflare.com
 
 # ============================================================================
 # REGEX PATTERNS
