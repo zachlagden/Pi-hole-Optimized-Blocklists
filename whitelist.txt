@@ -1034,7 +1034,7 @@ fcheats.com
 
 # googlebot.com: googlebot.com holds Googlebot's reverse-DNS names (crawl-*.googlebot.com), which
 # web servers look up to verify the crawler. The reported host is no longer in the current lists,
-# and this entry keeps the whole domain out of future builds. (#235)
+# and this entry keeps the whole domain out of future builds. (#235, PR #242)
 googlebot.com
 
 # ============================================================================
