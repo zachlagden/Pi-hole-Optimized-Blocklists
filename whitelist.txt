@@ -1038,7 +1038,7 @@ fcheats.com
 googlebot.com
 
 # edhrec-cloudflare.com: edhrec-cloudflare.com serves EDHREC's card images: card-images.edhrec.com
-# is a CNAME to card-images.edhrec-cloudflare.com. Only 1Hosts Lite lists it. (#239)
+# is a CNAME to card-images.edhrec-cloudflare.com. Only 1Hosts Lite lists it. (#239, PR #243)
 edhrec-cloudflare.com
 
 # ============================================================================
