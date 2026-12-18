@@ -1023,7 +1023,7 @@ deporvillage.fr
 
 # pubapi.ticketmaster.com: pubapi.ticketmaster.com is a Ticketmaster host, reported to break seat
 # maps and ticket purchases when blocked. Only 1Hosts Lite lists it. Ticketmaster's analytics and ad
-# hosts stay blocked. registered 1994-01-06. (#236)
+# hosts stay blocked. registered 1994-01-06. (#236, PR #240)
 pubapi.ticketmaster.com
 
 # ============================================================================
