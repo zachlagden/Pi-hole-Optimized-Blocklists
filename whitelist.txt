@@ -1,5 +1,5 @@
 # Zach's Lists - Default Whitelist
-# Last Updated: 18/12/2026 - Allowlisted pubapi.ticketmaster.com (#236)
+# Last Updated: 18/12/2026 - Allowlisted fcheats.com (#238)
 #
 # A bare entry also allows every subdomain. For a shared hosting platform (GitHub Pages, S3,
 # Cloud Storage, CDN edge hostnames) that would unblock every customer site on it, including
@@ -1025,6 +1025,12 @@ deporvillage.fr
 # maps and ticket purchases when blocked. Only 1Hosts Lite lists it. Ticketmaster's analytics and ad
 # hosts stay blocked. registered 1994-01-06. (#236, PR #240)
 pubapi.ticketmaster.com
+
+# fcheats.com: fcheats.com is listed only by Spam404, in an entry from 2018. Archived copies show a
+# different site on the domain until 2016, and the current registration dates from 2025-05-21. No
+# VirusTotal engine marked it malicious on 14 December. VT 1/92 for fcheats.com; registered
+# 2025-05-21. (#238, PR #241)
+fcheats.com
 
 # ============================================================================
 # REGEX PATTERNS
