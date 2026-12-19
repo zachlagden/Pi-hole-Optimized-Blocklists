@@ -28,7 +28,8 @@ Pi-hole-Optimized-Blocklists/
 │   │   ├── assign-issues.yml       # Assigns every new or reopened issue to the repository owner
 │   │   ├── triage-watch.yml        # Daily and monthly checks on held requests and custom entries
 │   │   ├── triage-cache.yml        # Daily main-only warming of the triage browser and data caches
-│   │   └── pr-checks.yml           # Triage tests, list checks and the lists/ guard on PRs and pushes to main
+│   │   ├── pr-checks.yml           # Triage tests, list checks and the lists/ guard on PRs and pushes to main
+│   │   └── uv-upgrade.yml          # Weekly uv lock upgrade for the triage package, opened as one PR
 │   ├── triage/                     # Python package the triage workflow runs (uv)
 │   ├── optimizer-pin               # Optimizer version and SHA-256 the weekly build uses
 │   ├── ISSUE_TEMPLATE/             # Bug report, block domain, false positive, feature request
@@ -119,6 +120,8 @@ Scheduled checks (Stage 3):
 - `triage-watch.yml` runs `held` daily: when reputable VirusTotal engines rise on an open block request, it re-triages and pings. On the 1st of each month it runs `remediated`, which lists custom entries whose comment says "review if remediated" and that are clean on VirusTotal now, and `scorecard`, which counts separate whitelisted false-positive reports per feed and alerts at 3 or more. Run either by hand with `gh workflow run triage-watch.yml -f task=<held|remediated|scorecard>`.
 
 Data/browser caches use a versioned OS/architecture/lockfile key. Issue jobs restore only and never save caches. The main-only `triage-cache.yml` warms Chromium, Tranco and the public suffix list daily/manual/on relevant pushes, saving at most one compatible cache per UTC day. The `tests` job in `pr-checks.yml` runs the frozen offline pytest suite on PRs and main pushes (Python 3.12); test guards reject real HTTP, DNS, sockets and browser starts while allowing explicit fakes/MockTransport. Local offline checks: `cd .github/triage && uv sync --frozen && uv run --frozen python -m pytest -q`.
+
+`uv-upgrade.yml` keeps `.github/triage/uv.lock` current, because Dependabot cannot: GitHub rejects Dependabot pull requests that change files under `.github/` from any ecosystem except `github-actions`, so its uv security updates for this directory fail with "The request contains invalid or unauthorized changes". Every Monday the `upgrade` job runs `uv lock --upgrade`, then the offline tests and the list checks, with a read-only token and no secrets. If the lockfile changed and the checks passed, the `pull-request` job commits it through the git data API as `github-actions[bot]` on the tested commit, on the branch `chore/uv-lock-upgrade`, and opens or updates one pull request labelled `maintenance`. That pull request starts no checks, so the upgrade run linked in its body is the test evidence. A failed run pings Discord. Run it by hand with `gh workflow run uv-upgrade.yml`. To clear one alert sooner: `cd .github/triage && uv lock --upgrade-package <name>`.
 
 The `generated-lists` job in `pr-checks.yml` fails any pull request that changes a path under `lists/`. It compares the PR's merge commit with its first parent, so a weekly build that lands on `main` after the branch forked does not count. It runs only on `pull_request` events with the read-only token and no secrets, and its error and job summary point to the False Positive and Block Domain issue forms and `custom/<category>.txt`.
 
