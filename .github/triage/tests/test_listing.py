@@ -123,7 +123,10 @@ def test_googlebot_host_delisted_upstream_but_still_published_leaves_at_next_bui
         f"Fixed but not published yet: no feed or custom list has {GOOGLEBOT} now, but it is still in all_domains.txt "
         "in the lists published on 2026-12-13. It leaves at the next weekly build."
     )
-    assert "leaves at the next weekly build" in signals.collect(item, date(2026, 12, 19))[0].text
+    assert signals.collect(item, date(2026, 12, 19))[0].text.endswith(
+        "Suggested next step: reply that the entry leaves at the next weekly build, and close unless the host should "
+        "also be allowed to keep a feed from adding it again"
+    )
     facts = [o.fact for o in observations.collect(item, date(2026, 12, 19)) if o.id.startswith("published.")]
     assert facts == [
         f"Published all_domains.txt (built 2026-12-13) contains {GOOGLEBOT}.",
@@ -148,6 +151,7 @@ def test_whitelisted_host_still_in_the_published_lists_is_leaving() -> None:
     status = listing_status(item)
     assert status is not None and status.state == LEAVING
     assert status.summary.startswith("Fixed but not published yet: fcheats.com is already allowed by whitelist.txt, but it is still in all_domains.txt")
+    assert status.next_step == "reply that the entry leaves at the next weekly build, and close"
 
 
 @pytest.mark.parametrize("errors,sources,expected", [

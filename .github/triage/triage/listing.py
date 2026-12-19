@@ -67,7 +67,9 @@ def _allow_status(evidence: Evidence, blockers: list[str], present: bool | None,
         return ListingStatus(
             LEAVING,
             f"Fixed but not published yet: {cause}, but it is still in {_names(lists)} in {_build(evidence)}. It leaves at the next weekly build.",
-            "reply that the entry leaves at the next weekly build, and close unless the host should also be allowed to keep a feed from adding it again",
+            "reply that the entry leaves at the next weekly build, and close" + (
+                "" if whitelisted else " unless the host should also be allowed to keep a feed from adding it again"
+            ),
             published_in=tuple(lists), handled=True,
         )
     if present is False:
