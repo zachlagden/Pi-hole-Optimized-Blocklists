@@ -57,8 +57,8 @@ def fallback_reply(context: dict) -> str:
     return deterministic_reporter_reply(context)
 
 
-def reporter_comment(login: str, owner_text: str, context: dict, api_key: str | None) -> str:
-    text = owner_text.strip() or ai_review.reporter_reply(context, api_key or "")
+def reporter_comment(login: str, owner_text: str, context: dict, api_key: str | None, failures: list[str] | None = None) -> str:
+    text = owner_text.strip() or ai_review.reporter_reply(context, api_key or "", failures)
     if not text:
         raise ValueError("invalid verified reporter-reply context")
     return mention(login, text)

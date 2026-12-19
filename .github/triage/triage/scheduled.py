@@ -1,10 +1,11 @@
 import argparse
 import json
 import os
+import sys
 from dataclasses import asdict
 from pathlib import Path
 
-from triage import buildcheck, fp_review, reputation, watch
+from triage import ai_review, buildcheck, fp_review, reputation, watch
 from triage.discord import Discord, report_embed
 from triage.github_api import GitHub
 from triage.repo_ops import RepoOps
@@ -38,13 +39,18 @@ def run_buildcheck(options: argparse.Namespace, discord: Discord | None) -> int:
 
 
 def apply_review(report: buildcheck.BuildReport) -> None:
-    api_key = os.environ.get("MINIMAX_API_KEY")
+    api_key = os.environ.get("ANTHROPIC_API_KEY")
     if not api_key or not report.single_source:
         return
     try:
         verdicts = fp_review.review(report.single_source, os.environ.get("VIRUSTOTAL_API_KEY", ""), api_key)
+    except ai_review.AIUnavailable as error:
+        print(f"::warning::AI review of new blocks unavailable: {error}", file=sys.stderr)
+        report.review_note = f"**The AI review of new blocks failed**, so these are unreviewed. {error.kind}: {error.detail}"
+        return
     except Exception as error:
-        report.review_note = f"AI review failed ({type(error).__name__}), so these are unreviewed."
+        print(f"::warning::evidence for the AI review of new blocks failed: {type(error).__name__}", file=sys.stderr)
+        report.review_note = f"**The AI review of new blocks did not run**, so these are unreviewed. Collecting its evidence failed ({type(error).__name__})."
         return
     for block in report.single_source:
         if found := verdicts.get(block.domain):

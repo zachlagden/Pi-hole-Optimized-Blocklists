@@ -1,4 +1,5 @@
 import re
+import sys
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -17,6 +18,7 @@ class Check:
     run: bool
     trigger: str
     reason: str
+    ai_error: str = ""
 
 
 def unseen_comments(thread: list[ThreadComment], state: TriageState) -> list[ThreadComment]:
@@ -51,7 +53,7 @@ def is_cosmetic_edit(state: TriageState, new_body: str) -> bool:
     return _substantive_words(state.body) == _substantive_words(new_body)
 
 
-def _ai_verdict(request: IssueRequest, state: TriageState, body_changed: bool, comments: list[ThreadComment], api_key: str) -> tuple[bool, str]:
+def _ai_verdict(request: IssueRequest, state: TriageState, body_changed: bool, comments: list[ThreadComment], api_key: str) -> tuple[bool, str, str]:
     context = {
         "domain": state.domain,
         "request": request.kind,
@@ -64,9 +66,11 @@ def _ai_verdict(request: IssueRequest, state: TriageState, body_changed: bool, c
         change = body_diff(state.body, request.body) if state.body else "Edited issue body (no earlier copy to compare):\n" + request.body[:6000]
         material.insert(0, {"from": request.author, "role": "reporter", "text": "Edit to the issue body, as a diff (- removed, + added):\n" + change})
     try:
-        return ai_review.is_useful(context, material, api_key)
-    except Exception as error:
-        return True, f"usefulness check failed ({type(error).__name__}), re-running to be safe"
+        useful, reason = ai_review.is_useful(context, material, api_key)
+    except ai_review.AIUnavailable as error:
+        print(f"::warning::AI usefulness check unavailable: {error}", file=sys.stderr)
+        return True, f"usefulness check failed ({error.kind}), re-running to be safe", str(error)
+    return useful, reason, ""
 
 
 def check(issue: dict[str, object], request: IssueRequest, thread: list[ThreadComment], state: TriageState | None, api_key: str | None) -> Check:
@@ -87,8 +91,8 @@ def check(issue: dict[str, object], request: IssueRequest, thread: list[ThreadCo
         return Check(True, trigger, "new URL on the reported domain: " + urls[0])
     if not api_key:
         return Check(True, trigger, "no AI key to judge usefulness")
-    useful, reason = _ai_verdict(request, state, body_changed, comments, api_key)
-    return Check(useful, trigger, reason)
+    useful, reason, ai_error = _ai_verdict(request, state, body_changed, comments, api_key)
+    return Check(useful, trigger, reason, ai_error)
 
 
 def next_state(request: IssueRequest, previous: TriageState | None, review: ai_review.Review | None, trigger: str, fetched: list[str], evidence: Evidence | None = None) -> TriageState:

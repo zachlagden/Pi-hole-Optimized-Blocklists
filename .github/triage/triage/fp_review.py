@@ -9,6 +9,26 @@ from triage.reputation import virustotal
 MAX_REVIEWS = 15
 VT_PAUSE_SECONDS = 16
 VERDICTS = {"likely_fp", "likely_correct", "unclear"}
+SCHEMA: dict[str, object] = {
+    "type": "object",
+    "properties": {
+        "reviews": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "domain": {"type": "string"},
+                    "verdict": {"type": "string", "enum": sorted(VERDICTS)},
+                    "reason": {"type": "string"},
+                },
+                "required": ["domain", "verdict", "reason"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    "required": ["reviews"],
+    "additionalProperties": False,
+}
 
 PROMPT = """\
 You review domains that this week's Pi-hole blocklist build has newly started blocking. Each one is a
@@ -115,9 +135,14 @@ def review(blocks: list, vt_key: str, api_key: str) -> dict[str, Verdict]:
             time.sleep(VT_PAUSE_SECONDS)
     if not items:
         return {}
-    data = ai_review._call_json(PROMPT, batch_content(items), api_key)
-    verdicts = {}
-    for row in data.get("reviews", []):
+    data = ai_review._call_json(
+        "new-blocks-review", PROMPT, batch_content(items), SCHEMA, api_key, "medium", ai_review.REVIEW_MAX_TOKENS,
+    )
+    rows = data.get("reviews")
+    verdicts: dict[str, Verdict] = {}
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict):
+            continue
         verdict = str(row.get("verdict", "")).strip().lower()
         domain = str(row.get("domain", "")).strip().lower()
         if domain and verdict in VERDICTS:

@@ -10,7 +10,7 @@ from typing import TypeVar
 
 from triage import ai_review, command_runner, lint, live, render, reputation, rerun, scheduled, screenshot, signals
 from triage.coverage import build_coverage
-from triage.discord import Discord, plain_embed, triage_embed
+from triage.discord import Discord, ai_failure_field, plain_embed, triage_embed
 from triage.domains import registrable, self_and_parents, shared_platform
 from triage.evidence import Evidence
 from triage.github_api import GitHub
@@ -111,10 +111,24 @@ def write_dry_run(options, number: int, comment: str | None, embed: dict, png: b
     print(f"Dry run written to {out}")
 
 
-def deliver(github: GitHub, discord: Discord | None, options, number: int, comment: str | None, embed: dict, png: bytes | None, plan: LabelPlan, text: str | None = None) -> None:
+def ai_failures(classification: ai_review.Classification | None, review: ai_review.Review | None = None) -> list[str]:
+    failures = []
+    if classification and classification.error:
+        failures.append(f"Issue classification: {classification.error}")
+    if review and review.error:
+        failures.append(f"Issue review: {review.error}")
+    return failures
+
+
+def deliver(
+    github: GitHub, discord: Discord | None, options, number: int, comment: str | None, embed: dict, png: bytes | None,
+    plan: LabelPlan, text: str | None = None, failures: list[str] | None = None,
+) -> int:
+    if failures:
+        embed.setdefault("fields", []).append(ai_failure_field(failures))
     if options.dry_run:
         write_dry_run(options, number, comment, embed, png, plan)
-        return
+        return 0
     if not plan.empty:
         github.edit_labels(number, plan.add, plan.remove)
     if comment:
@@ -123,7 +137,9 @@ def deliver(github: GitHub, discord: Discord | None, options, number: int, comme
         embed.setdefault("fields", []).append({"name": "Labels set by the AI", "value": "\n".join(plan.notes)[:1000]})
     if discord:
         default = "Triage ran again on an issue." if options.rerun else "New issue needs your review."
-        discord.send(text or default, embed, png)
+        notice = " An AI call failed in this run. The details are in the embed below." if failures else ""
+        discord.send((text or default) + notice, embed, png, ping=True)
+    return 0
 
 
 def classify_issue(issue: dict, api_key: str | None) -> tuple[ai_review.Classification | None, LabelPlan]:
@@ -132,7 +148,6 @@ def classify_issue(issue: dict, api_key: str | None) -> tuple[ai_review.Classifi
         return None, LabelPlan()
     result = ai_review.classify(issue.get("title", ""), issue.get("body") or "", sorted(current), api_key)
     if result.error:
-        print(f"::warning::classification failed: {result.error}", file=sys.stderr)
         return result, LabelPlan()
     return result, plan_type(current, result.type, result.type_reason)
 
@@ -145,7 +160,7 @@ def with_labels(issue: dict, plan: LabelPlan) -> dict:
 def run_issue(options: argparse.Namespace) -> int:
     github = GitHub.from_env()
     discord = make_discord(options)
-    api_key = None if options.no_ai else os.environ.get("MINIMAX_API_KEY")
+    api_key = None if options.no_ai else os.environ.get("ANTHROPIC_API_KEY")
     issue = github.issue(options.number)
     previous = parse_state((github.report(options.number) or {}).get("body"))
     classification, type_plan = (None, LabelPlan()) if previous else classify_issue(issue, api_key)
@@ -157,8 +172,7 @@ def run_issue(options: argparse.Namespace) -> int:
     if request.kind == "other":
         impact_plan = plan_impact(current, classification.impact, classification.impact_reason) if classification else LabelPlan()
         embed = plain_embed(request.number, request.title, issue["html_url"], "other", request.body[:1500])
-        deliver(github, discord, options, request.number, None, embed, None, merge(type_plan, impact_plan))
-        return 0
+        return deliver(github, discord, options, request.number, None, embed, None, merge(type_plan, impact_plan), None, ai_failures(classification))
     if request.domain is None:
         return run_invalid_domain(github, discord, options, issue, request, classification, type_plan, previous)
     evidence = gather(request, Path(options.repo_root), github, options)
@@ -172,8 +186,8 @@ def run_issue(options: argparse.Namespace) -> int:
     comment = render.comment_markdown(evidence, found, bar, review, plan.notes, state.history, state.to_marker())
     embed = triage_embed(evidence, review, issue["html_url"], today)
     text = rerun.rerun_text(previous, state, options.trigger) if previous else None
-    deliver(github, discord, options, request.number, comment, embed, evidence.capture.png if evidence.capture else None, plan, text)
-    return 0
+    png = evidence.capture.png if evidence.capture else None
+    return deliver(github, discord, options, request.number, comment, embed, png, plan, text, ai_failures(classification, review))
 
 
 def run_invalid_domain(github, discord, options, issue, request, classification, type_plan, previous) -> int:
@@ -182,8 +196,8 @@ def run_invalid_domain(github, discord, options, issue, request, classification,
     impact_plan = plan_impact(current, classification.impact, classification.impact_reason) if classification else LabelPlan()
     needs_info = LabelPlan() if NEEDS_INFO in current else LabelPlan(add={NEEDS_INFO}, notes=["needs info: no valid domain in the issue"])
     state = rerun.next_state(request, previous, ai_review.Review(recommendation="needs_info", confidence="high"), options.trigger, [])
-    deliver(github, discord, options, request.number, invalid_domain_comment(request, state), embed, None, merge(type_plan, impact_plan, needs_info))
-    return 0
+    plan = merge(type_plan, impact_plan, needs_info)
+    return deliver(github, discord, options, request.number, invalid_domain_comment(request, state), embed, None, plan, None, ai_failures(classification))
 
 
 def review_label_plan(current: set[str], review: ai_review.Review | None, classification: ai_review.Classification | None) -> LabelPlan:
@@ -204,11 +218,22 @@ def run_check(options: argparse.Namespace) -> int:
         return 0
     thread = github.thread(issue)
     previous = parse_state((github.report(options.number) or {}).get("body"))
-    api_key = None if options.no_ai else os.environ.get("MINIMAX_API_KEY")
+    api_key = None if options.no_ai else os.environ.get("ANTHROPIC_API_KEY")
     result = rerun.check(issue, request, thread, previous, api_key)
     print(f"re-run: {result.run} ({result.reason})")
     scheduled.write_outputs(result.run, result.trigger, result.reason)
+    if result.ai_error:
+        ping_ai_failure(options, issue, f"Re-run usefulness check: {result.ai_error}")
     return 0
+
+
+def ping_ai_failure(options: argparse.Namespace, issue: dict, failure: str) -> None:
+    discord = make_discord(options)
+    if discord is None:
+        return
+    embed = plain_embed(options.number, issue["title"], issue["html_url"], "other", "The triage runs again to be safe.")
+    embed["fields"] = [ai_failure_field([failure])]
+    discord.send("An AI call failed while checking new activity on an issue.", embed, ping=True)
 
 
 def ping_reply(options: argparse.Namespace, github: GitHub, issue: dict) -> None:
