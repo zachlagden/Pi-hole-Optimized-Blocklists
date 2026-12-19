@@ -8,6 +8,7 @@ from triage.evidence import Evidence
 from triage.issue_form import NO_RESPONSE, parse_sections
 from triage.listing import listing_status
 from triage.live import URL_RE, content_outcome
+from triage.page_hosts import describe as describe_page
 from triage.policy import MIN_REPUTABLE_VT_HITS, SHARED_PATH_HOSTS, THREAT_INTEL_SOURCES
 from triage.publication_safety import public_text, safe_data, trim_sentences
 from triage.signals import provider_flags
@@ -100,6 +101,22 @@ def collect(
     if listing := listing_status(evidence):
         add("listing.status", "bot_measurement", "feed scan and published list check", listing.summary,
             ("decline",) if listing.handled else ())
+    if evidence.cname and evidence.cname.error:
+        add("cname.chain", "bot_measurement", "DNS lookup of the CNAME chain", f"CNAME chain not checked: {evidence.cname.error}.")
+    elif evidence.cname and evidence.cname.hops:
+        add("cname.chain", "bot_measurement", "DNS lookup of the CNAME chain",
+            f"CNAME chain: {evidence.cname.arrow}. Pi-hole blocks a host when any name in its CNAME chain is blocked.")
+    for index, hop in enumerate(evidence.cname_coverage):
+        if hop.blocked_in:
+            fact = f"CNAME target {hop.domain} is listed by {', '.join(hop.sources)}; the next build would put it in {', '.join(hop.blocked_in)}."
+        elif hop.whitelisted:
+            fact = f"CNAME target {hop.domain} is allowed by whitelist.txt, so the build keeps it out of every list."
+        else:
+            fact = f"CNAME target {hop.domain} is on no feed or custom list."
+        add(f"cname.hop.{index}", "bot_measurement", "feed scan of the CNAME chain", fact)
+    for index, page in enumerate(evidence.page_references):
+        add(f"page.{index}", "bot_measurement", "hostnames on the reporter's example page, resolved by the bot",
+            describe_page(page, evidence.domain))
     for index, vt in enumerate(evidence.virustotal):
         if vt.error or not vt.found:
             fact = f"VirusTotal lookup for {vt.domain}: {vt.error or 'no record'}."

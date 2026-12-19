@@ -49,6 +49,11 @@ def registrable(domain: str) -> str:
     return domain
 
 
+def has_public_suffix(domain: str) -> bool:
+    parts = _extractor()(domain)
+    return bool(parts.domain and parts.suffix)
+
+
 def registrable_label(domain: str) -> str:
     return _extractor()(domain).domain or domain.split(".")[0]
 

@@ -1,10 +1,12 @@
 from dataclasses import dataclass, field
 
 from triage.coverage import Coverage
+from triage.dns_chain import Chain
 from triage.github_api import Reporter
 from triage.issue_form import IssueRequest
 from triage.live import Fetch
 from triage.materials import Material
+from triage.page_hosts import PageReference
 from triage.published import Published
 from triage.repo_state import RepoMatch
 from triage.reputation import Registration, VirusTotal
@@ -25,6 +27,9 @@ class Evidence:
     coverage: Coverage | None = None
     apex_coverage: Coverage | None = None
     published: Published | None = None
+    cname: Chain | None = None
+    cname_coverage: list[Coverage] = field(default_factory=list)
+    page_references: list[PageReference] = field(default_factory=list)
     virustotal: list[VirusTotal] = field(default_factory=list)
     registration: Registration | None = None
     tranco_rank: int | None = None
@@ -46,6 +51,14 @@ class Evidence:
     @property
     def blocking_sources(self) -> list[str]:
         return [result.source.name for result in self.sources if result.blocks(self.domain)]
+
+    @property
+    def cname_hops(self) -> tuple[str, ...]:
+        return self.cname.hops if self.cname else ()
+
+    @property
+    def cname_blocked(self) -> list[Coverage]:
+        return [coverage for coverage in self.cname_coverage if coverage.blocked_in]
 
     @property
     def failed_sources(self) -> list[SourceResult]:

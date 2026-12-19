@@ -13,6 +13,10 @@ class Coverage:
     whitelisted: bool
 
     @property
+    def sources(self) -> list[str]:
+        return list(dict.fromkeys(name for names in self.by_list.values() for name in names))
+
+    @property
     def blocked_in(self) -> list[str]:
         if self.whitelisted:
             return []

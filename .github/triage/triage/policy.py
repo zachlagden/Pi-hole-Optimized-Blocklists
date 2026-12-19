@@ -58,6 +58,28 @@ SHARED_PATH_HOSTS = {
     "onedrive.live.com": "OneDrive",
 }
 
+SCANNER_GUI_HOSTS = {
+    "virustotal.com",
+    "safeweb.norton.com",
+    "gridinsoft.com",
+    "urlscan.io",
+    "sitecheck.sucuri.net",
+    "transparencyreport.google.com",
+    "urlvoid.com",
+    "scamadviser.com",
+    "talosintelligence.com",
+    "sitesafety.trendmicro.com",
+}
+
+NOT_EXAMPLE_PAGE_HOSTS = {
+    "github.com",
+    "githubusercontent.com",
+    "lists.zachlagden.uk",
+    "rdap.org",
+    "rdap.verisign.com",
+    "web.archive.org",
+}
+
 PLATFORM_ALLOW_EXCEPTIONS = {
     "myaddr.io": "addr.tools dynamic DNS, allowed for every user deliberately, #84",
     "myaddr.tools": "addr.tools dynamic DNS, allowed for every user deliberately, #84",

@@ -3,6 +3,7 @@ from datetime import date
 
 from triage.evidence import Evidence
 from triage.listing import listing_status
+from triage.page_hosts import describe as describe_page
 from triage.policy import (
     PROVIDER_PHISHING_TITLES,
     SHARED_PATH_HOSTS,
@@ -131,9 +132,17 @@ def _listing_signals(evidence: Evidence) -> list[Signal]:
     return [Signal(NOTE, f"{status.summary} Suggested next step: {status.next_step}")]
 
 
+def _page_signals(evidence: Evidence) -> list[Signal]:
+    return [
+        Signal(NOTE, describe_page(page, evidence.domain) + f" Blocking {evidence.domain} breaks that content on the page")
+        for page in evidence.page_references if page.pointing
+    ]
+
+
 def collect(evidence: Evidence, today: date) -> list[Signal]:
     others = (
         _listing_signals(evidence)
+        + _page_signals(evidence)
         + _platform_signals(evidence)
         + _shared_host_signals(evidence)
         + _source_signals(evidence)
