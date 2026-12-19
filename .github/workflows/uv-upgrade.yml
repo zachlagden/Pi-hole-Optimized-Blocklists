@@ -1,0 +1,147 @@
+name: Upgrade triage dependencies
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uv-upgrade
+  cancel-in-progress: false
+
+jobs:
+  upgrade:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: .github/triage
+    outputs:
+      changed: ${{ steps.lock.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: '3.12'
+          enable-cache: true
+          cache-dependency-glob: .github/triage/uv.lock
+          save-cache: false
+
+      - name: Upgrade the lockfile
+        id: lock
+        run: |
+          mkdir "$RUNNER_TEMP/uv-upgrade"
+          uv lock --upgrade 2>&1 | tee "$RUNNER_TEMP/uv-upgrade/lock.log"
+          if git diff --quiet -- uv.lock; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Every locked package is already at its newest allowed version."
+            exit 0
+          fi
+          grep -E '^(Updated|Added|Removed) ' "$RUNNER_TEMP/uv-upgrade/lock.log" > "$RUNNER_TEMP/uv-upgrade/changes.txt" \
+            || echo "No package version changed. uv rewrote other lockfile data." > "$RUNNER_TEMP/uv-upgrade/changes.txt"
+          cp uv.lock "$RUNNER_TEMP/uv-upgrade/uv.lock"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Install upgraded dependencies
+        if: steps.lock.outputs.changed == 'true'
+        run: uv sync --frozen
+
+      - name: Run offline tests
+        if: steps.lock.outputs.changed == 'true'
+        run: uv run --frozen python -m pytest -q
+
+      - name: Check sources, custom lists and whitelist
+        if: steps.lock.outputs.changed == 'true'
+        env:
+          REPO_ROOT: ${{ github.workspace }}
+        run: uv run --frozen python -m triage lint
+
+      - uses: actions/upload-artifact@v7
+        if: steps.lock.outputs.changed == 'true'
+        with:
+          name: uv-upgrade
+          path: |
+            ${{ runner.temp }}/uv-upgrade/uv.lock
+            ${{ runner.temp }}/uv-upgrade/changes.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  pull-request:
+    needs: upgrade
+    if: needs.upgrade.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: uv-upgrade
+          path: ${{ runner.temp }}/uv-upgrade
+
+      - name: Commit the lockfile and open the pull request
+        working-directory: ${{ runner.temp }}/uv-upgrade
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: chore/uv-lock-upgrade
+          LOCK_PATH: .github/triage/uv.lock
+          TITLE: 'chore(deps): upgrade triage dependencies'
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY"
+          base64 -w 0 uv.lock > uv.lock.b64
+          blob=$(gh api -X POST "$api/git/blobs" -f encoding=base64 -F content=@uv.lock.b64 --jq .sha)
+          base_tree=$(gh api "$api/git/commits/$GITHUB_SHA" --jq .tree.sha)
+          tree=$(jq -n --arg base "$base_tree" --arg path "$LOCK_PATH" --arg blob "$blob" \
+            '{base_tree: $base, tree: [{path: $path, mode: "100644", type: "blob", sha: $blob}]}' \
+            | gh api -X POST "$api/git/trees" --input - --jq .sha)
+          commit=$(jq -n --arg message "$TITLE" --arg tree "$tree" --arg parent "$GITHUB_SHA" \
+            '{message: $message, tree: $tree, parents: [$parent]}' \
+            | gh api -X POST "$api/git/commits" --input - --jq .sha)
+          existing=$(gh api "$api/git/matching-refs/heads/$BRANCH" | jq -r --arg ref "refs/heads/$BRANCH" '.[] | select(.ref == $ref) | .ref')
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "$api/git/refs/heads/$BRANCH" -f sha="$commit" -F force=true --silent
+          else
+            gh api -X POST "$api/git/refs" -f ref="refs/heads/$BRANCH" -f sha="$commit" --silent
+          fi
+          {
+            echo "Weekly \`uv lock --upgrade\` for the triage package in \`.github/triage\`."
+            echo
+            echo '```'
+            cat changes.txt
+            echo '```'
+            echo
+            echo "The offline tests and the list checks passed with this lockfile in [the upgrade run]($RUN_URL). A pull request opened by a workflow starts no checks of its own, so that run is the test evidence."
+          } > body.md
+          number=$(gh api "$api/pulls?state=open&head=$GITHUB_REPOSITORY_OWNER:$BRANCH" --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh api -X PATCH "$api/pulls/$number" -F body=@body.md --silent
+          else
+            number=$(gh api -X POST "$api/pulls" -f title="$TITLE" -f head="$BRANCH" -f base=main -F body=@body.md --jq .number)
+            gh api -X POST "$api/issues/$number/labels" -f 'labels[]=maintenance' --silent
+          fi
+          echo "Pull request #$number carries commit $commit." >> "$GITHUB_STEP_SUMMARY"
+
+  notify:
+    needs: [upgrade, pull-request]
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping on failure
+        env:
+          DISCORD_TRIAGE_WEBHOOK: ${{ secrets.DISCORD_TRIAGE_WEBHOOK }}
+          DISCORD_PING_USER_ID: ${{ secrets.DISCORD_PING_USER_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          jq -n --arg id "$DISCORD_PING_USER_ID" --arg url "$RUN_URL" \
+            '{content: "<@\($id)> The weekly dependency upgrade failed, so no pull request was opened or updated: \($url)", allowed_mentions: {users: [$id]}}' \
+            | curl -fsS -H 'Content-Type: application/json' -d @- "$DISCORD_TRIAGE_WEBHOOK"

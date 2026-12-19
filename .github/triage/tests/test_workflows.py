@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 import socket
 import subprocess
@@ -242,6 +243,164 @@ def test_lists_guard_fails_closed_without_a_merge_parent(tmp_path: Path) -> None
     result = run_lists_guard(repo, summary)
     assert result.returncode not in (0, 1)
     assert not summary.exists()
+
+
+def test_dependency_upgrade_tests_the_lockfile_without_credentials() -> None:
+    content = workflow("uv-upgrade.yml")
+    assert set(content["on"]) == {"schedule", "workflow_dispatch"}
+    assert content["on"]["schedule"] == [{"cron": "17 5 * * 1"}]
+    assert content["permissions"] == {"contents": "read"}
+    job = content["jobs"]["upgrade"]
+    assert job["if"] == "github.ref == 'refs/heads/main'"
+    assert "permissions" not in job
+    assert "secrets." not in str(job) and "github.token" not in str(job)
+    assert action_steps(job, "actions/checkout")[0]["with"]["persist-credentials"] == "false"
+    assert action_steps(job, "astral-sh/setup-uv")[0]["with"]["python-version"] == "3.12"
+    lock = named_step(job, "Upgrade the lockfile")
+    assert "uv lock --upgrade 2>&1" in lock["run"] and "git diff --quiet -- uv.lock" in lock["run"]
+    assert job["outputs"] == {"changed": "${{ steps.lock.outputs.changed }}"}
+    install = named_step(job, "Install upgraded dependencies")
+    tests = named_step(job, "Run offline tests")
+    lint = named_step(job, "Check sources, custom lists and whitelist")
+    upload = action_steps(job, "actions/upload-artifact")[0]
+    assert install["run"] == "uv sync --frozen"
+    assert tests["run"] == "uv run --frozen python -m pytest -q"
+    assert lint["run"] == "uv run --frozen python -m triage lint"
+    order = [job["steps"].index(step) for step in (lock, install, tests, lint, upload)]
+    assert order == sorted(order)
+    for step in (install, tests, lint, upload):
+        assert step["if"] == "steps.lock.outputs.changed == 'true'"
+    assert upload["with"]["if-no-files-found"] == "error"
+    assert upload["with"]["path"].splitlines() == [
+        "${{ runner.temp }}/uv-upgrade/uv.lock",
+        "${{ runner.temp }}/uv-upgrade/changes.txt",
+    ]
+
+
+def test_dependency_upgrade_writes_only_from_a_job_that_runs_no_project_code() -> None:
+    content = workflow("uv-upgrade.yml")
+    job = content["jobs"]["pull-request"]
+    assert job["needs"] == "upgrade"
+    assert job["if"] == "needs.upgrade.outputs.changed == 'true'"
+    assert job["permissions"] == {"contents": "write", "pull-requests": "write"}
+    assert not action_steps(job, "actions/checkout") and not action_steps(job, "astral-sh/setup-uv")
+    assert [step.get("uses", "").split("@")[0] for step in job["steps"]] == ["actions/download-artifact", ""]
+    publish = named_step(job, "Commit the lockfile and open the pull request")
+    assert publish["env"]["GH_TOKEN"] == "${{ github.token }}"
+    assert "secrets." not in str(job)
+    assert "${{" not in publish["run"]
+    for forbidden in ("uv run", "uv sync", "python", "git config", "git commit", "git push"):
+        assert forbidden not in publish["run"]
+    notify = content["jobs"]["notify"]
+    assert notify["needs"] == ["upgrade", "pull-request"] and notify["if"] == "failure()"
+    assert "permissions" not in notify
+    assert "curl -fsS" in named_step(notify, "Ping on failure")["run"]
+
+
+GH_STUB = """#!/usr/bin/env python3
+import json
+import os
+import sys
+
+args = sys.argv[1:]
+method = args[args.index("-X") + 1] if "-X" in args else "GET"
+path = next(arg for arg in args if arg.startswith("repos/"))
+body = sys.stdin.read() if "--input" in args else ""
+with open(os.environ["GH_CALLS"], "a") as handle:
+    handle.write(json.dumps({"method": method, "path": path, "args": args, "body": body}) + "\\n")
+route = path.removeprefix("repos/acme/lists/")
+if route == "git/blobs":
+    print("blob1")
+elif route == "git/commits/base1":
+    print("tree0")
+elif route == "git/trees":
+    print("tree1")
+elif route == "git/commits":
+    print("commit1")
+elif route.startswith("git/matching-refs/"):
+    print(os.environ["GH_REFS"])
+elif route.startswith("pulls?"):
+    print(os.environ["GH_OPEN_PULL"], end="")
+elif route == "pulls" and method == "POST":
+    print("7")
+"""
+
+
+def run_upgrade_publisher(tmp_path: Path, refs: list[str], open_pull: str) -> tuple[list[dict[str, Any]], str, str]:
+    job = workflow("uv-upgrade.yml")["jobs"]["pull-request"]
+    step = named_step(job, "Commit the lockfile and open the pull request")
+    tools, work, calls, summary = tmp_path / "bin", tmp_path / "work", tmp_path / "calls.jsonl", tmp_path / "summary.md"
+    tools.mkdir()
+    work.mkdir()
+    (tools / "gh").write_text(GH_STUB)
+    (tools / "gh").chmod(0o755)
+    (work / "uv.lock").write_text("version = 1\n")
+    (work / "changes.txt").write_text("Updated acme-lib v1.0.0 -> v1.1.0\n")
+    env = {
+        "PATH": f"{tools}{os.pathsep}{os.environ['PATH']}",
+        "HOME": str(tmp_path),
+        "GH_CALLS": str(calls),
+        "GH_REFS": json.dumps([{"ref": ref} for ref in refs]),
+        "GH_OPEN_PULL": open_pull,
+        "GITHUB_REPOSITORY": "acme/lists",
+        "GITHUB_REPOSITORY_OWNER": "acme",
+        "GITHUB_SHA": "base1",
+        "GITHUB_STEP_SUMMARY": str(summary),
+        "BRANCH": step["env"]["BRANCH"],
+        "LOCK_PATH": step["env"]["LOCK_PATH"],
+        "TITLE": step["env"]["TITLE"],
+        "RUN_URL": "https://github.com/acme/lists/actions/runs/1",
+    }
+    result = subprocess.run(["bash", "-eo", "pipefail", "-c", step["run"]], cwd=work, env=env, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    recorded = [json.loads(line) for line in calls.read_text().splitlines()]
+    return recorded, (work / "body.md").read_text(), summary.read_text()
+
+
+def test_upgrade_publisher_commits_on_the_tested_commit_and_opens_a_labelled_pull_request(tmp_path: Path) -> None:
+    calls, body, summary = run_upgrade_publisher(tmp_path, ["refs/heads/chore/uv-lock-upgrade-old"], "")
+    routes = [(call["method"], call["path"].removeprefix("repos/acme/lists/")) for call in calls]
+    assert routes == [
+        ("POST", "git/blobs"),
+        ("GET", "git/commits/base1"),
+        ("POST", "git/trees"),
+        ("POST", "git/commits"),
+        ("GET", "git/matching-refs/heads/chore/uv-lock-upgrade"),
+        ("POST", "git/refs"),
+        ("GET", "pulls?state=open&head=acme:chore/uv-lock-upgrade"),
+        ("POST", "pulls"),
+        ("POST", "issues/7/labels"),
+    ]
+    assert "encoding=base64" in calls[0]["args"] and "content=@uv.lock.b64" in calls[0]["args"]
+    assert (tmp_path / "work" / "uv.lock.b64").read_text() == "dmVyc2lvbiA9IDEK"
+    assert json.loads(calls[2]["body"]) == {
+        "base_tree": "tree0",
+        "tree": [{"path": ".github/triage/uv.lock", "mode": "100644", "type": "blob", "sha": "blob1"}],
+    }
+    assert json.loads(calls[3]["body"]) == {
+        "message": "chore(deps): upgrade triage dependencies",
+        "tree": "tree1",
+        "parents": ["base1"],
+    }
+    assert {"ref=refs/heads/chore/uv-lock-upgrade", "sha=commit1"} <= set(calls[5]["args"])
+    assert {"title=chore(deps): upgrade triage dependencies", "head=chore/uv-lock-upgrade", "base=main", "body=@body.md"} <= set(calls[7]["args"])
+    assert "labels[]=maintenance" in calls[8]["args"]
+    assert "Updated acme-lib v1.0.0 -> v1.1.0" in body.splitlines()
+    assert "https://github.com/acme/lists/actions/runs/1" in body
+    assert summary == "Pull request #7 carries commit commit1.\n"
+
+
+def test_upgrade_publisher_replaces_the_branch_of_an_open_pull_request(tmp_path: Path) -> None:
+    calls, _, summary = run_upgrade_publisher(tmp_path, ["refs/heads/chore/uv-lock-upgrade"], "5")
+    routes = [(call["method"], call["path"].removeprefix("repos/acme/lists/")) for call in calls]
+    assert routes[5:] == [
+        ("PATCH", "git/refs/heads/chore/uv-lock-upgrade"),
+        ("GET", "pulls?state=open&head=acme:chore/uv-lock-upgrade"),
+        ("PATCH", "pulls/5"),
+    ]
+    assert {"sha=commit1", "force=true"} <= set(calls[5]["args"])
+    assert "body=@body.md" in calls[7]["args"]
+    assert summary == "Pull request #5 carries commit commit1.\n"
 
 
 def test_held_build_never_mutates_or_publishes_lists() -> None:
