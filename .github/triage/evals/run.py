@@ -8,7 +8,6 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 from evals.snapshot import HERE, REPO, SNAPSHOTS, all_issue_numbers, issue_as_filed
