@@ -17,3 +17,6 @@ when,run,calls,input_tokens,output_tokens,usd
 2026-12-19T14:22Z,fp-low-3,1,3259,602,0.00063
 2026-12-19T14:05Z,smoke (4 reviews; results file not kept),4,54306,4728,0.00779
 2026-12-19T14:25Z,render sample (6 reviews outside the runner; estimated),6,76000,2600,0.0089
+2026-12-19T14:27Z,rewrite-final,173,577993,27838,0.07172
+2026-12-19T14:27Z,rewrite-final,27,342843,10943,0.03976
+2026-12-19T14:29Z,rewrite-final,27,342843,20742,0.04466

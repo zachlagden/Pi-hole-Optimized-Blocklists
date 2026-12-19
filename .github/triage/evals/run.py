@@ -286,7 +286,7 @@ def spent() -> float:
         return sum(float(row["usd"]) for row in csv.DictReader(handle))
 
 
-def run(name: str, review_effort: str, small_effort: str | None, only: set[str], workers: int, issues: set[int] | None) -> int:
+def run(name: str, review_effort: str | None, small_effort: str | None, only: set[str], workers: int, issues: set[int] | None) -> int:
     api_key = os.environ.get("ANTHROPIC_API_KEY", "")
     if not api_key:
         print("ANTHROPIC_API_KEY is not set.")
@@ -294,7 +294,7 @@ def run(name: str, review_effort: str, small_effort: str | None, only: set[str],
     if spent() >= SPEND_LIMIT_USD:
         print(f"Recorded spend has reached ${SPEND_LIMIT_USD:.2f}. Stopping.")
         return 2
-    efforts = {"review": review_effort} | ({"small": small_effort} if small_effort else {})
+    efforts = ({"review": review_effort} if review_effort else {}) | ({"small": small_effort} if small_effort else {})
     install(efforts)
     cases = json.loads((HERE / "cases.json").read_text())
     small = json.loads((HERE / "small_sets.json").read_text())

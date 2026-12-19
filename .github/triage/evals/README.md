@@ -31,10 +31,10 @@ cd .github/triage
 uv sync --frozen
 uv run python -m evals snapshot
 set -a; source <file with ANTHROPIC_API_KEY>; set +a
-uv run python -m evals run --name my-change --effort medium
+uv run python -m evals run --name my-change
 ```
 
-`snapshot` needs the `gh` CLI signed in, and Chromium for Playwright. `run` scores the prompts in the working tree. `--effort` sets the review call's effort, `--small-effort` overrides the effort of every other call, `--only review,titles` limits the sets and `--issue 238` limits the review cases. Each run writes `results/<name>.json` and adds a line to `results/spend.csv`.
+`snapshot` needs the `gh` CLI signed in, and Chromium for Playwright. `run` scores the prompts in the working tree at the effort levels the code sets. `--effort` overrides the review call's effort, `--small-effort` overrides the effort of every other call, `--only review,titles` limits the sets and `--issue 238` limits the review cases. Each run writes `results/<name>.json` and adds a line to `results/spend.csv`.
 
 A full run makes about 175 calls and cost $0.08 with the baseline prompts at `medium`: 534,000 input tokens and 53,000 output tokens at $0.10 and $0.50 a million. A review call costs about a fifth of a cent. The runner refuses to start once `results/spend.csv` adds up to $5.
 
@@ -51,4 +51,21 @@ A run that names only some sets merges into an existing `results/<name>.json`.
 - Ground truth is one maintainer's decision, and some decisions are debatable. `cases.json` says so in the case's note.
 - The first run on an issue has no comments, so the eval does not cover re-runs or the previous-review input.
 - The small sets are fictional and short. They catch regressions, not subtle quality changes.
-- The title set includes the issues the title prompt's examples were once taken from.
+- The baseline title prompt took five of its examples from issues in the title set, so its 55 of 71 is flattered. The examples are fictional now.
+- Some ground truth rests on evidence the snapshot does not hold. The maintainer asked for proof on #57 because of reputation-site scores the bot never collects.
+
+## After the Haiku 5.5 rewrite
+
+`results/rewrite-final.json` holds the rewritten prompts at the effort levels the code now sets: `medium` for the review and `low` for every other call.
+
+| | Baseline, review at `medium` | Rewrite, `low` | Rewrite, `medium` | Rewrite, `high` |
+|---|---|---|---|---|
+| Model's own recommendation: exact, acceptable, wrong | 16, 6, 5 | 19 to 21, 6, 0 to 2 (4 runs) | 20, 6, 1 (5 runs) | 20, 6, 1 (1 run) |
+| Published recommendation: exact, acceptable, wrong | 7, 8, 12 | 11, 8, 8 | 11, 8, 8 | 11, 8, 8 |
+| Refusals and failed calls | 0 | 0 | 0 | 0 |
+| Review tokens for 27 cases, input and output | 286,814 and 41,425 | 342,843 and about 11,900 | 342,843 and about 20,900 | 342,843 and 32,127 |
+| Review cost for 27 cases | $0.049 | $0.040 | $0.045 | $0.050 |
+
+The review stays at `medium` because `low` answered "needs info" on the ad-serving host in #35 in two runs of four, where `medium` and `high` said block every time. The other calls score the same at `low` and `medium`: classification 71 of 71, titles 54 or 55 of 71, usefulness 12 of 12, audience 9 of 9, extraction 6 of 6 and the weekly review 8 of 8 in three runs.
+
+The eight published answers still marked wrong are all cases where the model gave the maintainer's answer and `for_publication` replaced it with "needs info": five false positives with no usable screenshot of the site (#236, #239, #238, #167, #59) and three advertising or tracking requests (#35, #36, #38), which no observation can support as a block.

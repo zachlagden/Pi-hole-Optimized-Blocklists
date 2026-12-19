@@ -111,7 +111,7 @@ def test_review_sends_structured_request_and_reads_past_a_thinking_block(
     review = ai_review.review(item, "", FAKE_KEY, today=date(2031, 4, 11))
     assert review.error is None and review.recommendation == "needs_info" and review.confidence == "low"
     assert review.site == "Website text, unverified: Acme page text" and review.site_observation_ids == ["browser.text"]
-    assert_request_shape(api, ai_review.SYSTEM_PROMPT, "low", ai_review.REVIEW_SCHEMA, 16000)
+    assert_request_shape(api, ai_review.SYSTEM_PROMPT, "medium", ai_review.REVIEW_SCHEMA, 16000)
     assert api.timeouts == [120.0]
     content = api.body["messages"][0]["content"]
     assert [part["type"] for part in content] == ["text", "image", "text", "text"]
@@ -127,7 +127,7 @@ def test_review_sends_structured_request_and_reads_past_a_thinking_block(
     assert "Reporter sentence" not in api.body["system"] and "Acme page text" not in api.body["system"]
     output = capsys.readouterr().out.splitlines()
     assert output == [
-        "ai usage: call=review model=claude-haiku-5-5 effort=low input_tokens=1234 output_tokens=56 stop_reason=end_turn",
+        "ai usage: call=review model=claude-haiku-5-5 effort=medium input_tokens=1234 output_tokens=56 stop_reason=end_turn",
         "ai review: model recommendation=needs_info confidence=low published=needs_info confidence=low",
     ]
 
@@ -440,7 +440,7 @@ def test_dry_run_with_a_working_review_succeeds_and_prints_the_report(
     assert github.writes == [] and webhook.payloads == []
     output = capsys.readouterr().out
     assert "### AI view (Claude Haiku 5.5, advisory only)" in output and "**Suggests:** needs info (low confidence)" in output
-    assert "ai usage: call=review model=claude-haiku-5-5 effort=low" in output
+    assert "ai usage: call=review model=claude-haiku-5-5 effort=medium" in output
 
 
 def test_dry_run_asks_for_a_read_only_github_client(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

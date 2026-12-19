@@ -36,7 +36,7 @@ SCANNER_CATEGORIES = {"malicious", "suspicious"}
 SITE_FIELD = "service/application affected"
 AUDIENCES = {"owner", "visitor", "unknown"}
 Effort = Literal["low", "medium", "high"]
-REVIEW_EFFORT: Effort = "low"
+REVIEW_EFFORT: Effort = "medium"
 SMALL_EFFORT: Effort = "low"
 Content = str | list[TextBlockParam | ImageBlockParam]
 
