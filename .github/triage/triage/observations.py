@@ -11,7 +11,8 @@ from triage.live import URL_RE, content_outcome
 from triage.page_hosts import describe as describe_page
 from triage.policy import MIN_REPUTABLE_VT_HITS, SHARED_PATH_HOSTS, THREAT_INTEL_SOURCES
 from triage.publication_safety import public_text, safe_data, trim_sentences
-from triage.signals import provider_flags
+from triage.signals import provider_flags, registered_on
+from triage.wayback import describe as describe_archive
 
 ObservationKind = Literal["bot_measurement", "reporter_claim", "website_text", "fetched_corroboration"]
 PUBLIC_ATTRIBUTION = {
@@ -138,6 +139,9 @@ def collect(
     elif evidence.platform:
         add("registration.platform", "bot_measurement", "domain classification",
             f"Registration data describes shared platform {evidence.platform}, not this site's age.")
+    if evidence.archive:
+        add("history.wayback", "bot_measurement", "Wayback Machine capture index",
+            describe_archive(evidence.archive, None if evidence.platform else registered_on(evidence)))
     rank = evidence.tranco_rank or evidence.apex_tranco_rank
     add("rank", "bot_measurement", "Tranco", f"Recorded rank: {rank:,}." if rank else "Not in the top 1M.",
         public=f"Tranco rank: {rank:,}." if rank else "Not in the Tranco top 1M.")

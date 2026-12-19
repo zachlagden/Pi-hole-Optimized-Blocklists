@@ -13,6 +13,7 @@ from triage.reputation import Registration, VirusTotal
 from triage.screenshot import Capture
 from triage.sources import SourceResult
 from triage.typosquat import Lookalike
+from triage.wayback import ArchiveHistory
 
 
 @dataclass
@@ -32,6 +33,7 @@ class Evidence:
     page_references: list[PageReference] = field(default_factory=list)
     virustotal: list[VirusTotal] = field(default_factory=list)
     registration: Registration | None = None
+    archive: ArchiveHistory | None = None
     tranco_rank: int | None = None
     apex_tranco_rank: int | None = None
     addresses: list[str] = field(default_factory=list)

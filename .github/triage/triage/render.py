@@ -11,6 +11,8 @@ from triage.publication_safety import trim_sentences
 from triage.github_api import MARKER
 from triage.signals import NOTE, TOWARD_ALLOW, TOWARD_BLOCK, Signal
 from triage.signals import provider_flags as _provider_flags
+from triage.signals import registered_on
+from triage.wayback import describe as describe_archive
 
 LEAN_LABEL = {TOWARD_BLOCK: "Points to block", TOWARD_ALLOW: "Points to allow", NOTE: "Note"}
 UNSAFE_MD_RE = re.compile(r"[<>`|\[\]]")
@@ -122,6 +124,8 @@ def registration_lines(evidence: Evidence) -> list[str]:
         lines = [f"`{evidence.apex}` registered {created or 'unknown'}, registrar {safe(registrar) or 'unknown'}"]
     if reg and reg.nameservers:
         lines.append("Nameservers: " + ", ".join(f"`{ns}`" for ns in reg.nameservers))
+    if evidence.archive:
+        lines.append(safe(describe_archive(evidence.archive, None if evidence.platform else registered_on(evidence)), 600).rstrip("."))
     rank = evidence.tranco_rank or evidence.apex_tranco_rank
     lines.append(f"Tranco rank: {rank:,}" if rank else "Tranco rank: not in the top 1M")
     return lines
