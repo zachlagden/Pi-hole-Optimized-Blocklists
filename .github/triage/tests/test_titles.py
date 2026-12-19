@@ -405,10 +405,12 @@ def test_dry_run_shows_the_would_be_title_for_a_title_it_would_leave_alone(monke
     plan = planned(by_hand, TriageState(domain="pay.example.com"), FAKE_KEY, rerun=True, dry_run=True)
     assert not plan.change and plan.recorded == "" and len(api.requests) == 1
     assert titles.describe(plan) == (
-        "Title: would be \"[False Positive] pay.example.com (Acme Pay)\". Left as "
+        "Title: would be \"[False Positive] pay.example.com (Acme Pay)\". A real run leaves "
         "\"[False Positive] pay.example.com (Acme Pay by hand)\" because it already has the standard form "
         "and the bot has no record of setting it."
     )
+    matching = planned(block(title="[Block] shop.example.com (malicious)"), dry_run=True)
+    assert titles.describe(matching) == "Title: would be \"[Block] shop.example.com (malicious)\", which is the current title."
     assert titles.describe(planned(raw("maintenance", "Acme chore", "Body"), dry_run=True)) == "Title: left as \"Acme chore\" (the issue has no type label)."
 
 

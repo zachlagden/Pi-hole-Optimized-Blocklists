@@ -444,4 +444,6 @@ def describe(title: TitlePlan) -> str:
         return f"Title: left as \"{title.current}\" ({title.note})."
     if title.change:
         return f"Title: would change from \"{title.current}\" to \"{title.title}\"."
-    return f"Title: would be \"{title.title}\". Left as \"{title.current}\" because {title.note}."
+    if title.title == title.current:
+        return f"Title: would be \"{title.title}\", which is the current title."
+    return f"Title: would be \"{title.title}\". A real run leaves \"{title.current}\" because {title.note}."
