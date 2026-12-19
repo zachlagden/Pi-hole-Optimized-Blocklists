@@ -77,8 +77,8 @@ Text: FleetBrowser multi-profile browser
 <example>
 <wanted>service</wanted>
 Title so far: [False Positive] sync-data.cloudroute.example
-Service answer: "Acme Office suite (diagnostic traffic to `events.acme-office.example`)"
-Text: Acme Office suite
+Service answer: "Acme Office / Acme Mail (diagnostic traffic to `events.acme-office.example`)"
+Text: Acme Office
 </example>
 <example>
 <wanted>service</wanted>

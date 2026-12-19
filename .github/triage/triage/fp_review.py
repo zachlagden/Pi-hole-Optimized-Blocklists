@@ -8,7 +8,7 @@ from triage.reputation import virustotal
 
 MAX_REVIEWS = 15
 VT_PAUSE_SECONDS = 16
-EFFORT: ai_review.Effort = "medium"
+EFFORT: ai_review.Effort = "low"
 VERDICTS = {"likely_fp", "likely_correct", "unclear"}
 SCHEMA: dict[str, object] = {
     "type": "object",

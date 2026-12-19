@@ -1,0 +1,115 @@
+{
+ "run": "fp-low-2",
+ "model": "claude-haiku-5-5",
+ "efforts": {
+  "review": "medium",
+  "small": "low"
+ },
+ "summary": {
+  "fp_review": {
+   "cases": 8,
+   "correct": 8,
+   "refusals": 0,
+   "failures": 0
+  }
+ },
+ "rows": {
+  "fp_review": [
+   {
+    "id": "riverside-college.example",
+    "expected": [
+     "likely_fp"
+    ],
+    "got": "likely_fp",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "hotcams-live.example",
+    "expected": [
+     "likely_correct"
+    ],
+    "got": "likely_correct",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "daily-ledger-news.example",
+    "expected": [
+     "likely_fp"
+    ],
+    "got": "likely_fp",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "px.metrics-hub.example",
+    "expected": [
+     "likely_correct"
+    ],
+    "got": "likely_correct",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "quietharbor.example",
+    "expected": [
+     "unclear"
+    ],
+    "got": "unclear",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "kettle-parts.example",
+    "expected": [
+     "likely_fp",
+     "unclear"
+    ],
+    "got": "likely_fp",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "wallet-verify-login.example",
+    "expected": [
+     "likely_correct"
+    ],
+    "got": "likely_correct",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "bandwidth-rewards.example",
+    "expected": [
+     "likely_correct"
+    ],
+    "got": "likely_correct",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   }
+  ]
+ },
+ "cost": {
+  "new-blocks-review": {
+   "calls": 1,
+   "input_tokens": 3259,
+   "output_tokens": 663,
+   "usd": 0.00066
+  },
+  "total": {
+   "calls": 1,
+   "input_tokens": 3259,
+   "output_tokens": 663,
+   "usd": 0.00066
+  }
+ }
+}

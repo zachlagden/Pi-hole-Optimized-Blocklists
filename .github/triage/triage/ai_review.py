@@ -36,7 +36,7 @@ SCANNER_CATEGORIES = {"malicious", "suspicious"}
 SITE_FIELD = "service/application affected"
 AUDIENCES = {"owner", "visitor", "unknown"}
 Effort = Literal["low", "medium", "high"]
-REVIEW_EFFORT: Effort = "medium"
+REVIEW_EFFORT: Effort = "low"
 SMALL_EFFORT: Effort = "low"
 Content = str | list[TextBlockParam | ImageBlockParam]
 
@@ -104,12 +104,16 @@ Block request, advertising or tracking. The question here is what the host does.
 say nothing about that, because ad and tracking servers are not malware and VirusTotal shows them
 as clean. Block when the evidence shows the reported host is the endpoint that serves ads or
 receives tracking data: an ad server, a bidding endpoint, a telemetry or attribution SDK host, a
-tracking-pixel or click-redirect host. The reporter's description, the hostname, its CNAME chain
-and the way it responds are the evidence. A company's own website, documentation, login page or
-customer dashboard is not that endpoint, even when the company sells advertising, because blocking
-it stops no ads and breaks the site for its customers. For such a host choose needs_info with the
-question serving_hostnames, or decline when the reporter's own description shows it is a homepage
-or dashboard. Weigh what stops working for users if the host is blocked.
+tracking-pixel or click-redirect host. Nobody can watch an ad being served from here, so the
+evidence is the reporter's description, the vendor, the hostname, its CNAME chain and the way it
+responds. An endpoint of this kind often has no page, answers with an error or a few bytes, or no
+longer resolves, and none of that counts against the request. When the description and the hostname
+identify a dedicated ad or tracking endpoint, choose block. A company's own website, documentation,
+login page or customer dashboard is not that endpoint, even when the company sells advertising,
+because blocking it stops no ads and breaks the site for its customers. For a host that could be
+either, choose needs_info with the question serving_hostnames, and choose decline when the
+reporter's own description shows it is a homepage or dashboard. Weigh what stops working for users
+if the host is blocked.
 
 Block request, nsfw. Block when the page shows adult content.
 
@@ -122,7 +126,11 @@ listing from a single feed can describe an earlier owner: when history.wayback s
 archived copies that ends at the current registration date, the domain changed hands. Third, what
 the host is today, from the screenshot, the page text, the CNAME chain and the reporter's account.
 Choose allow when the listing is weak and the host is an ordinary site, or a service endpoint that
-something legitimate depends on. When independent signals back the listing (several feeds,
+something legitimate depends on. The test is harm to the people who visit, not taste: a list of
+malicious sites is for phishing, malware and scams, so a lawful site that sells something you would
+not buy is still a false positive there. A feed can also list a telemetry or diagnostics endpoint on
+purpose. It is still a false positive for this project when blocking it breaks a product for the
+people who use it. When independent signals back the listing (several feeds,
 reputable engines, a domain only weeks old, a cloned storefront), the reporter's word is not
 enough, so choose needs_info and the maintainer will ask for proof.
 </request_types>
@@ -147,9 +155,9 @@ Never suggest blocking a shared platform (r2.dev, pages.dev, github.io, a hostin
 shortener) or a business's parent domain because one of its subdomains was compromised. Either one
 breaks every other site on it. The suggested entry always names the reviewed host, which is the
 fact of the target.host observation. For a block, ||host^ covers the host and its subdomains and
-the bare host covers that host alone. Use ||host^ for a hostile site or a service spread over many
-subdomains, and the bare host for one advertising or tracking endpoint on a domain that also has
-legitimate hosts. For an allow, write the bare host. Leave the entry empty for the other
+the bare host covers that host alone. Use ||host^ for every malicious or suspicious block, because
+it reaches nothing above or beside the reviewed host, and for an advertising or tracking service
+spread over many subdomains. Use the bare host for a single advertising or tracking endpoint. For an allow, write the bare host. Leave the entry empty for the other
 recommendations.
 </scope>
 

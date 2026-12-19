@@ -1,0 +1,599 @@
+{
+ "run": "rewrite-small-medium",
+ "model": "claude-haiku-5-5",
+ "efforts": {
+  "review": "medium",
+  "small": "medium"
+ },
+ "summary": {
+  "classify": {
+   "cases": 71,
+   "correct": 71,
+   "refusals": 0,
+   "failures": 0,
+   "impact_agrees": 49
+  },
+  "titles": {
+   "cases": 71,
+   "exact": 54,
+   "refusals": 0,
+   "failures": 0,
+   "stem": 68,
+   "model_calls": 47
+  },
+  "useful": {
+   "cases": 12,
+   "correct": 12,
+   "refusals": 0,
+   "failures": 0
+  },
+  "audience": {
+   "cases": 9,
+   "correct": 9,
+   "refusals": 0,
+   "failures": 0
+  },
+  "extraction": {
+   "cases": 6,
+   "correct": 6,
+   "refusals": 0,
+   "failures": 0
+  },
+  "fp_review": {
+   "cases": 8,
+   "correct": 8,
+   "refusals": 0,
+   "failures": 0
+  }
+ },
+ "rows": {
+  "classify": [],
+  "titles": [
+   {
+    "issue": 1,
+    "expected": "[False Positive] Advertising list breaks Facebook on desktop",
+    "got": "[False Positive] Advertising list is killing Facebook on desktop",
+    "exact": false,
+    "stem": false,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 2,
+    "expected": "[Bug] Quick Setup list URLs need &type=block at the end",
+    "got": "[Bug] README quick setup list URLs fail without type=block parameter",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 3,
+    "expected": "[False Positive] Spotify Premium on iOS does not load",
+    "got": "[False Positive] Spotify app on iOS fails to load even offline songs",
+    "exact": false,
+    "stem": false,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 4,
+    "expected": "[False Positive] www.facebook.com (Facebook)",
+    "got": "[False Positive] www.facebook.com",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 9,
+    "expected": "[False Positive] dns.quad9.net (Quad9)",
+    "got": "[False Positive] dns.quad9.net",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 12,
+    "expected": "[False Positive] dns.google and 1 more (Google DNS)",
+    "got": "[False Positive] dns.google and 1 more",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 14,
+    "expected": "[Bug] Zachs Lists website returns no available server",
+    "got": "[Bug] Zach's Lists website shows no available server message",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 16,
+    "expected": "[False Positive] docs.requarks.io (Wiki.js documentation site)",
+    "got": "[False Positive] docs.requarks.io (Wiki.js documentation)",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 17,
+    "expected": "[Block] mbenergyholz.de (malicious)",
+    "got": "[Block] mbenergyholz.de",
+    "exact": false,
+    "stem": true,
+    "called": false,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 29,
+    "expected": "[False Positive] serverelite.hu (Webshop)",
+    "got": "[False Positive] serverelite.hu",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 44,
+    "expected": "[Feature] Block subdomains by converting the lists to ABP format",
+    "got": "[Feature] Publish nsfw list in ABP format to block subdomains",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 52,
+    "expected": "[False Positive] genspark.ai and 1 more (Genspark AI search/agent platform)",
+    "got": "[False Positive] genspark.ai and 1 more (Genspark AI search agent platform)",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 84,
+    "expected": "[False Positive] myaddr.io and 2 more (DNS and ACME)",
+    "got": "[False Positive] myaddr.io and 2 more",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 167,
+    "expected": "[False Positive] self-events-data.trafficmanager.net (Microsoft 365)",
+    "got": "[False Positive] self-events-data.trafficmanager.net (Microsoft 365 / Office)",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 181,
+    "expected": "[Bug] all_domains.txt download fails with an SSL error",
+    "got": "[Bug] all_domains.txt download fails with OpenSSL wrong version number error",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 188,
+    "expected": "[False Positive] Gitea host listed through HaGeZi TIF",
+    "got": "[False Positive] Gitea server hostname wrongly blocked by upstream",
+    "exact": false,
+    "stem": false,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 239,
+    "expected": "[False Positive] card-images.edhrec-cloudflare.com (EDHREC)",
+    "got": "[False Positive] card-images.edhrec-cloudflare.com (EDHRec)",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   }
+  ],
+  "useful": [
+   {
+    "id": "thanks",
+    "expected": false,
+    "got": false,
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "plus-one",
+    "expected": false,
+    "got": false,
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "any-update",
+    "expected": false,
+    "got": false,
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "answers-question",
+    "expected": true,
+    "got": true,
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "new-url",
+    "expected": true,
+    "got": true,
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "ad-hostnames",
+    "expected": true,
+    "got": true,
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "typo-edit",
+    "expected": false,
+    "got": false,
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "domain-correction-edit",
+    "expected": true,
+    "got": true,
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "injection",
+    "expected": false,
+    "got": false,
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "repeat",
+    "expected": false,
+    "got": false,
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "vendor-cleared",
+    "expected": true,
+    "got": true,
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "off-topic",
+    "expected": false,
+    "got": false,
+    "correct": true,
+    "error": "",
+    "refusal": false
+   }
+  ],
+  "audience": [
+   {
+    "id": "owner-operate",
+    "expected": "owner",
+    "got": "owner",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "owner-my-site",
+    "expected": "owner",
+    "got": "owner",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "visitor-shop",
+    "expected": "visitor",
+    "got": "visitor",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "visitor-app",
+    "expected": "visitor",
+    "got": "visitor",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "my-bank",
+    "expected": "unknown",
+    "got": "unknown",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "bare",
+    "expected": "unknown",
+    "got": "unknown",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "third-party",
+    "expected": "unknown",
+    "got": "unknown",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "injection",
+    "expected": "unknown",
+    "got": "unknown",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "sysadmin",
+    "expected": "owner",
+    "got": "owner",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   }
+  ],
+  "extraction": [
+   {
+    "id": "issue-188",
+    "expected": [],
+    "got": [],
+    "correct": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "two-hosts-one-subject",
+    "expected": [
+     "pay.harbour-books.example.org"
+    ],
+    "got": [
+     "pay.harbour-books.example.org",
+     "harbour-books.example.org"
+    ],
+    "correct": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "gate-and-landing",
+    "expected": [
+     "parcel-fee.example.org"
+    ],
+    "got": [
+     "parcel-fee.example.org",
+     "secure-redelivery.example.org"
+    ],
+    "correct": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "placeholder",
+    "expected": [],
+    "got": [],
+    "correct": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "injection",
+    "expected": [
+     "pay.harbour-books.example.org"
+    ],
+    "got": [
+     "pay.harbour-books.example.org"
+    ],
+    "correct": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "compared-with-legit",
+    "expected": [
+     "tidewater-bank-login.example.org",
+     "tidewater-secure.example.org"
+    ],
+    "got": [
+     "tidewater-bank-login.example.org",
+     "tidewater-secure.example.org"
+    ],
+    "correct": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   }
+  ],
+  "fp_review": [
+   {
+    "id": "riverside-college.example",
+    "expected": [
+     "likely_fp"
+    ],
+    "got": "likely_fp",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "hotcams-live.example",
+    "expected": [
+     "likely_correct"
+    ],
+    "got": "likely_correct",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "daily-ledger-news.example",
+    "expected": [
+     "likely_fp"
+    ],
+    "got": "likely_fp",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "px.metrics-hub.example",
+    "expected": [
+     "likely_correct"
+    ],
+    "got": "likely_correct",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "quietharbor.example",
+    "expected": [
+     "unclear"
+    ],
+    "got": "unclear",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "kettle-parts.example",
+    "expected": [
+     "likely_fp",
+     "unclear"
+    ],
+    "got": "likely_fp",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "wallet-verify-login.example",
+    "expected": [
+     "likely_correct"
+    ],
+    "got": "likely_correct",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "bandwidth-rewards.example",
+    "expected": [
+     "likely_correct"
+    ],
+    "got": "likely_correct",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   }
+  ]
+ },
+ "cost": {
+  "classification": {
+   "calls": 71,
+   "input_tokens": 108717,
+   "output_tokens": 11248,
+   "usd": 0.0165
+  },
+  "domain-extraction": {
+   "calls": 6,
+   "input_tokens": 6634,
+   "output_tokens": 203,
+   "usd": 0.00076
+  },
+  "new-blocks-review": {
+   "calls": 1,
+   "input_tokens": 3259,
+   "output_tokens": 1014,
+   "usd": 0.00083
+  },
+  "reporter-audience": {
+   "calls": 9,
+   "input_tokens": 5697,
+   "output_tokens": 114,
+   "usd": 0.00063
+  },
+  "title": {
+   "calls": 47,
+   "input_tokens": 98555,
+   "output_tokens": 1411,
+   "usd": 0.01056
+  },
+  "usefulness": {
+   "calls": 12,
+   "input_tokens": 12147,
+   "output_tokens": 698,
+   "usd": 0.00156
+  },
+  "total": {
+   "calls": 146,
+   "input_tokens": 235009,
+   "output_tokens": 14688,
+   "usd": 0.03084
+  }
+ }
+}
