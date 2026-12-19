@@ -118,7 +118,8 @@ def _evidence_details(evidence: Evidence, found: verdict.Verdict) -> list[str]:
         failed = ", ".join(f"{r.source.name} ({safe(r.error or '', 40)})" for r in evidence.failed_sources)
         body += [f"Could not check: {failed}", ""]
     body += _section("Reputation", virustotal_lines(evidence) + registration_lines(evidence))
-    body += _section("Live site", live_lines(evidence))
+    stated = [signal_text(signal) for signal in found.deciding + found.others]
+    body += _section("Live site", [line for line in live_lines(evidence) if not any(line in text for text in stated)])
     if evidence.failures:
         body += _section("Checks that failed", [safe(failure, 200) for failure in evidence.failures])
     count = len(evidence.failures) + len(evidence.failed_sources)

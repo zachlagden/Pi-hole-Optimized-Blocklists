@@ -7,7 +7,9 @@ from typing import Any
 
 from triage import __main__ as cli
 from triage import ai_review, observations, render, verdict
+from triage import signals as signal_module
 from triage.coverage import build_coverage
+from triage.dns_chain import Chain
 from triage.evidence import Evidence
 from triage.discord import triage_embed
 from triage.github_api import MARKER, Reporter
@@ -16,6 +18,7 @@ from triage.labels import LabelPlan
 from triage.listparse import Entry
 from triage.live import NON_PUBLIC_DESTINATION
 from triage.materials import Material
+from triage.page_hosts import PageReference
 from triage.published import Published, PublishedList
 from triage.repo_state import RepoMatch
 from triage.reputation import VirusTotal
@@ -103,6 +106,24 @@ def test_at_most_four_signals_decide_and_the_rest_are_kept_in_the_evidence() -> 
     few = render.comment_markdown(allowed_but_published(), signals[:2], None, None, [])
     assert "Other signals" not in few
     assert "- No strong signals either way" in render.comment_markdown(allowed_but_published(), [], None, None, [])
+
+
+def test_an_example_page_finding_is_stated_once() -> None:
+    item = allowed_but_published()
+    pointing = PageReference("https://acme.example/guide", 200, hosts_found=4, hosts_checked=4,
+                             pointing=[Chain("img.acme.example", ("shop.example",))])
+    plain_page = PageReference("https://acme.example/other", 200, hosts_found=3, hosts_checked=3)
+    item.page_references = [pointing, plain_page]
+    sentence = "img.acme.example on the reporter's example page https://acme.example/guide points to the reported host shop.example"
+    other = "The reporter's example page https://acme.example/other references 3 hostnames"
+    found = signal_module.collect(item, date(2031, 4, 11))
+    assert any(sentence in signal.text for signal in found)
+    report = render.comment_markdown(item, found, None, None, [])
+    head, evidence_block = report.split("<details>", 1)
+    assert report.count(sentence) == 1 and sentence in head
+    assert report.count(other) == 1 and other in evidence_block.split("#### Live site")[1]
+    unsignalled = render.comment_markdown(item, [], None, None, [])
+    assert unsignalled.count(sentence) == 1 and sentence in unsignalled.split("#### Live site")[1]
 
 
 def test_details_blocks_have_the_blank_lines_github_needs() -> None:
