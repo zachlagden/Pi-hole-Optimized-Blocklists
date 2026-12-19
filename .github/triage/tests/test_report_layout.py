@@ -2,11 +2,17 @@ from datetime import date
 
 import pytest
 
+import argparse
+from typing import Any
+
+from triage import __main__ as cli
 from triage import ai_review, observations, render, verdict
 from triage.coverage import build_coverage
 from triage.evidence import Evidence
-from triage.github_api import MARKER
+from triage.discord import triage_embed
+from triage.github_api import MARKER, Reporter
 from triage.issue_form import IssueRequest
+from triage.labels import LabelPlan
 from triage.listparse import Entry
 from triage.live import NON_PUBLIC_DESTINATION
 from triage.materials import Material
@@ -181,3 +187,67 @@ def test_quoted_file_lines_keep_their_pipes_in_a_code_span() -> None:
             "`https://feeds.example/noisy.txt|noisy_feed|malicious`") in report
     assert " / noisy_feed / " not in report
     assert "(comment 9): lines 3 to 7 of custom.txt at abc1234567 read `a.example` and `b.example` and `c.example`, and 2 more lines" in report
+
+
+class RecordingDiscord:
+    def __init__(self) -> None:
+        self.sent: list[tuple[str, dict[str, Any], bool]] = []
+
+    def send(self, text: str, embed: dict[str, Any], png: bytes | None = None, ping: bool = True) -> None:
+        self.sent.append((text, embed, ping))
+
+
+class FakeGitHub:
+    def upsert_report(self, number: int, body: str) -> str:
+        return f"https://example.com/issues/{number}#report"
+
+
+def sent_text(lead: str, text: str | None = None, rerun: bool = False) -> str:
+    discord, github = RecordingDiscord(), FakeGitHub()
+    options = argparse.Namespace(dry_run=False, rerun=rerun, no_ai=True, out="unused")
+    target: Any = discord
+    client: Any = github
+    assert cli.deliver(client, target, options, 7, "report", {"title": "#7 False positive: shop.example"}, None, LabelPlan(), text, None, None, lead) == 0
+    [(content, _, ping)] = discord.sent
+    assert ping is True
+    return content
+
+
+def test_verdict_line_states_the_request_the_listing_and_the_next_step() -> None:
+    found = verdict.build(allowed_but_published(), [])
+    assert found.line() == (
+        f"Allow `shop.example` (false positive report). {SUMMARY} "
+        "Suggested next step: reply that the entry leaves at the next weekly build, and close."
+    )
+    blocked = verdict.build(allowed_but_published("block"), [])
+    assert blocked.line().startswith("Block `shop.example` as advertising. Already blocked: noisy_feed list shop.example")
+    bare = Evidence(IssueRequest(7, "allow", "Acme shop", "alex-example", "", "shop.example", "shop.example"), "shop.example", "shop.example")
+    assert verdict.build(bare, []).line() == "Allow `shop.example` (false positive report)."
+
+
+def test_discord_message_leads_with_the_verdict_line_and_keeps_its_own_text() -> None:
+    lead = verdict.build(allowed_but_published(), []).line()
+    assert sent_text(lead) == f"{lead}\nNew issue needs your review."
+    assert sent_text(lead, rerun=True) == f"{lead}\nTriage ran again on an issue."
+    rerun_text = "Re-triaged after new comments from Alex. The AI view suggested decline."
+    assert sent_text(lead, rerun_text, rerun=True) == f"{lead}\n{rerun_text}"
+    assert sent_text("") == "New issue needs your review."
+
+
+def test_discord_lead_is_capped_below_the_message_limit() -> None:
+    content = sent_text("Allow `shop.example` (false positive report). " + "x" * 5000)
+    assert len(content) <= cli.DISCORD_LEAD_LIMIT + len("\nNew issue needs your review.") < 2000
+    assert content.endswith("\nNew issue needs your review.")
+
+
+def test_reporter_signals_stay_in_the_private_discord_field() -> None:
+    item = allowed_but_published()
+    item.reporter = Reporter("alex-example", date(2031, 4, 1), 3, 12, ["Acme/other#24: shop.example"])
+    report = render.comment_markdown(item, [], None, None, [])
+    line = verdict.build(item, []).line()
+    for private in ("alex-example", "days old", "public repos", "followers", "Acme/other#24", "filed elsewhere"):
+        assert private not in report and private not in line
+    embed = triage_embed(item, None, "https://example.com/issues/7", date(2031, 4, 11))
+    private_field = next(field for field in embed["fields"] if field["name"] == "Reporter (private)")
+    assert "alex-example: account 10 days old, 3 public repos, 12 followers" in private_field["value"]
+    assert "Acme/other#24: shop.example" in private_field["value"]
