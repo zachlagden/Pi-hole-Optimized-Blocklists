@@ -245,7 +245,9 @@ def test_owner_text_is_file_comment_and_reporter_reply(monkeypatch: pytest.Monke
     command_runner.handle(FakeGitHub(), ops, issue(), command, 99, repo, None, command_runner.Actor("sam", "key"))
     comments = [call[2] for call in ops.calls if call[0] == "comment"]
     assert comments[1] == "@alex Our own shop, the feed was wrong.\n\nThanks for flagging it."
-    assert "# shop.example: Our own shop, the feed was wrong. VT 0/90. (#7, PR #133)" in ops.files["whitelist.txt"]
+    written = ops.files["whitelist.txt"]
+    assert "# shop.example: Our own shop, the feed was wrong. (#7, PR #133)" in written
+    assert "VT 0/90" not in written
     assert seen == []
 
 
