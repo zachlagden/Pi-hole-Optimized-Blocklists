@@ -10,7 +10,8 @@ import httpx
 from triage.email_reply import is_notification_url, strip_email_reply
 from triage.github_api import GitHub
 from triage.issue_form import IssueRequest
-from triage.live import RequestBudget, bounded_get, content_outcome, extracted_urls, visible_text
+from triage.live import MAX_BODY, RequestBudget, bounded_get, content_outcome, extracted_urls, visible_text
+from triage.material_sources import LIST_NOTE, RDAP_TYPES, github_raw, is_list_download, quote_lines, rdap_summary, scanner_note
 
 MAX_MATERIALS = 12
 MAX_FETCHES = 6
@@ -37,6 +38,7 @@ class Material:
     outcome: str = "mentioned"
     final_url: str = ""
     note: str = "Mentioned in the issue or thread; not independently verified."
+    anchor: str = ""
 
 
 def _attachment(url: str) -> bool:
@@ -80,9 +82,10 @@ def _validated_image(body: bytes) -> bytes:
 
 
 def _inspect_link(material: Material, client: httpx.Client, budget: RequestBudget) -> None:
+    raw = github_raw(material.url, material.anchor) if material.kind == "corroboration" else None
     response = bounded_get(
-        client, material.url,
-        max_body=MAX_IMAGE_BYTES if material.kind == "attachment" else MAX_PAGE_BYTES,
+        client, raw.url if raw else material.url,
+        max_body=MAX_IMAGE_BYTES if material.kind == "attachment" else MAX_BODY if raw else MAX_PAGE_BYTES,
         max_redirects=3, budget=budget,
     )
     material.status = response.status
@@ -90,6 +93,7 @@ def _inspect_link(material: Material, client: httpx.Client, budget: RequestBudge
     material.content_type = response.headers.get("content-type", "").split(";", 1)[0].lower().strip()
     material.error = response.error
     material.outcome = "unavailable"
+    note = "Source content inspected; source claims and reporter descriptions remain unverified."
     if response.error:
         return
     if response.status is None or not 200 <= response.status < 300:
@@ -104,6 +108,19 @@ def _inspect_link(material: Material, client: httpx.Client, budget: RequestBudge
         except Exception as error:
             material.error = f"image validation failed ({type(error).__name__})"
             return
+    elif raw:
+        if material.content_type != "text/plain":
+            material.error = "linked file is not plain text"
+            return
+        material.text = quote_lines(response.text, raw, MAX_TEXT)
+        note = "File read from raw.githubusercontent.com at the linked commit or branch; what it shows about the reported site remains unverified."
+    elif material.content_type in RDAP_TYPES:
+        summary = rdap_summary(response.body)
+        if summary is None:
+            material.error = "unsupported corroborating content type"
+            return
+        material.text = summary
+        note = "Registration record read from the linked RDAP server; it describes the domain named in the record."
     else:
         if material.content_type not in {"text/html", "application/xhtml+xml", "text/plain"}:
             material.error = "unsupported corroborating content type"
@@ -114,7 +131,7 @@ def _inspect_link(material: Material, client: httpx.Client, budget: RequestBudge
             return
     material.inspected = True
     material.outcome = "inspected"
-    material.note = "Source content inspected; source claims and reporter descriptions remain unverified."
+    material.note = note
 
 
 def _inspect_issue(material: Material, number: int, github: GitHub) -> None:
@@ -148,7 +165,7 @@ def collect_materials(request: IssueRequest, github: GitHub) -> list[Material]:
         urls = extracted_urls(text, MAX_MATERIALS)
         urls += [f"https://github.com/{github.repository}/issues/{number}" for number in re.findall(r"(?<![\w/])#([1-9]\d{0,8})\b", text)[:MAX_ISSUES]]
         for original in urls:
-            url = urldefrag(original)[0]
+            url, anchor = urldefrag(original)
             if is_notification_url(url):
                 continue
             if url in seen or len(materials) >= MAX_MATERIALS:
@@ -161,13 +178,20 @@ def collect_materials(request: IssueRequest, github: GitHub) -> list[Material]:
             same_domain = bool(request.domain and (host == request.domain or host.endswith("." + request.domain)))
             other_issue = host == "github.com" and bool(re.search(r"/issues/\d+", urlsplit(url).path))
             kind = "related_issue" if number else "attachment" if _attachment(url) else "link" if same_domain or other_issue else "corroboration"
-            materials.append(Material(kind, url, source))
+            if kind == "corroboration" and (note := scanner_note(url)):
+                materials.append(Material("scanner", url, source, outcome="not fetched", note=note))
+            elif kind == "corroboration" and is_list_download(url, github.repository):
+                materials.append(Material("list download", url, source, outcome="not fetched", note=LIST_NOTE))
+            else:
+                materials.append(Material(kind, url, source, anchor=anchor))
         if remaining_input <= 0 or len(materials) >= MAX_MATERIALS:
             break
     budget = RequestBudget(remaining=12, deadline=time.monotonic() + 60)
     fetches = issues = 0
-    with httpx.Client(timeout=10, follow_redirects=False, trust_env=False, headers={"User-Agent": "issue-triage evidence collector", "Accept": "text/html,text/plain,image/*"}) as client:
+    with httpx.Client(timeout=10, follow_redirects=False, trust_env=False, headers={"User-Agent": "issue-triage evidence collector", "Accept": "text/html,text/plain,application/rdap+json,image/*"}) as client:
         for material in materials:
+            if material.kind in {"scanner", "list download"}:
+                continue
             if material.kind == "link":
                 material.note = "URL mentioned only; reported-domain inspection belongs to separate live probes and other-repository issues are outside this collector."
                 continue
