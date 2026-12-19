@@ -261,3 +261,15 @@ def test_gather_checks_the_published_lists_for_the_host_and_its_apex(monkeypatch
     status = listing_status(failed)
     assert failed.published is None and "published lists: ConnectError" in failed.failures[0]
     assert status is not None and status.state == UNKNOWN and "the published lists were not checked" in status.summary
+
+
+def test_the_model_is_told_whether_the_listing_check_counts_the_request_as_handled() -> None:
+    handled = evidence("arcaleus.com")
+    task = ai_review._user_content(handled, images={}, today=date(2026, 12, 19))[-1]["text"]
+    assert task == (
+        "Issue #234 is a false-positive report asking to allow arcaleus.com. The bot's listing check counts this request "
+        "as already handled. Review it for the maintainer from the evidence above."
+    )
+    listed = evidence("fcheats.com", "allow", [feed("spam404", "malicious", "fcheats.com")], {"all_domains.txt": {"fcheats.com"}})
+    task = ai_review._user_content(listed, images={}, today=date(2026, 12, 19))[-1]["text"]
+    assert "The bot's listing check does not count this request as already handled." in task
