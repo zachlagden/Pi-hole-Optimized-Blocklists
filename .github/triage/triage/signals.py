@@ -79,18 +79,33 @@ def _source_signals(evidence: Evidence) -> list[Signal]:
     return signals
 
 
-def _history_signals(evidence: Evidence, today: date) -> list[Signal]:
+@dataclass(frozen=True)
+class Reregistration:
+    registered: date
+    gap: tuple[int, int]
+    feed: str
+    earlier: str
+
+
+def reregistration(evidence: Evidence, today: date) -> Reregistration | None:
     registered = None if evidence.platform else registered_on(evidence)
     blocking = evidence.blocking_sources
     if evidence.archive is None or registered is None or len(blocking) != 1:
-        return []
+        return None
     gap = evidence.archive.gap_before(registered)
     if gap is None or not 0 <= (today - registered).days <= REREGISTERED_WITHIN_DAYS:
-        return []
+        return None
     earlier = year_ranges(tuple(year for year in evidence.archive.years if year < gap[0]))
+    return Reregistration(registered, gap, blocking[0], earlier)
+
+
+def _history_signals(evidence: Evidence, today: date) -> list[Signal]:
+    found = reregistration(evidence, today)
+    if found is None:
+        return []
     return [Signal(TOWARD_ALLOW, (
-        f"{evidence.apex} was re-registered on {registered} after a gap in archived copies from {gap[0]} to {gap[1]} "
-        f"(earlier copies: {earlier}), so the single-feed listing by {blocking[0]} may be about an earlier site. "
+        f"{evidence.apex} was re-registered on {found.registered} after a gap in archived copies from {found.gap[0]} to {found.gap[1]} "
+        f"(earlier copies: {found.earlier}), so the single-feed listing by {found.feed} may be about an earlier site. "
         "This is a pointer, not proof"
     ))]
 

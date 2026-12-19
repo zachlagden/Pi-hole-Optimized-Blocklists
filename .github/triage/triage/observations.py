@@ -3,6 +3,7 @@ from datetime import UTC, date, datetime
 from typing import Literal
 from urllib.parse import urldefrag, urlsplit
 
+from triage import basis
 from triage.email_reply import is_notification_url
 from triage.evidence import Evidence
 from triage.issue_form import NO_RESPONSE, domain_source_text, parse_sections
@@ -33,6 +34,7 @@ class Observation:
     usable_target_content: bool = False
     public: str = ""
     publishable: bool = True
+    host_measurement: bool = False
 
     def public_fact(self) -> str:
         if not self.publishable:
@@ -67,16 +69,21 @@ def collect(
     def add(
         identifier: str, kind: ObservationKind, source: str, fact: str,
         supports: tuple[str, ...] = (), image: bool = False, usable_target_content: bool = False,
-        public: str = "", publishable: bool = True,
+        public: str = "", publishable: bool = True, host_measurement: bool = False,
     ) -> None:
-        observations.append(Observation(identifier, kind, source, fact, supports, image, usable_target_content, public, publishable))
+        observations.append(Observation(
+            identifier, kind, source, fact, supports, image, usable_target_content, public, publishable, host_measurement,
+        ))
 
     add("target.host", "bot_measurement", "validated review target", evidence.domain, public=f"Reviewed host: {evidence.domain}.")
     if note := domain_source_text(evidence.request):
         add("target.source", "bot_measurement", "domain extraction from the issue text", note)
-    if evidence.domain in SHARED_PATH_HOSTS or evidence.domain == evidence.platform:
+    restricted = evidence.domain in SHARED_PATH_HOSTS or evidence.domain == evidence.platform
+    if restricted:
         add("scope.restriction", "bot_measurement", "project shared-host policy",
             f"{evidence.domain} serves unrelated users; a domain-wide block is prohibited.", ("decline",))
+    for found in basis.collect(evidence, today, restricted):
+        add(found.id, "bot_measurement", basis.SOURCE, found.fact, public=found.statement, publishable=False)
     for index, match in enumerate(evidence.custom):
         add(f"repo.block.{index}", "bot_measurement", match.path,
             f"Already blocked by {match.path} line {match.line}: {match.entry} ({match.how}).",
@@ -108,7 +115,8 @@ def collect(
         add("cname.chain", "bot_measurement", "DNS lookup of the CNAME chain", f"CNAME chain not checked: {evidence.cname.error}.")
     elif evidence.cname and evidence.cname.hops:
         add("cname.chain", "bot_measurement", "DNS lookup of the CNAME chain",
-            f"CNAME chain: {evidence.cname.arrow}. Pi-hole blocks a host when any name in its CNAME chain is blocked.")
+            f"CNAME chain: {evidence.cname.arrow}. Pi-hole blocks a host when any name in its CNAME chain is blocked.",
+            host_measurement=True)
     for index, hop in enumerate(evidence.cname_coverage):
         if hop.blocked_in:
             fact = f"CNAME target {hop.domain} is listed by {', '.join(hop.sources)}; the next build would put it in {', '.join(hop.blocked_in)}."
@@ -147,7 +155,8 @@ def collect(
     rank = evidence.tranco_rank or evidence.apex_tranco_rank
     add("rank", "bot_measurement", "Tranco", f"Recorded rank: {rank:,}." if rank else "Not in the top 1M.",
         public=f"Tranco rank: {rank:,}." if rank else "Not in the Tranco top 1M.")
-    add("dns", "bot_measurement", "DNS lookup", "Resolved addresses: " + (", ".join(evidence.addresses) or "no answer") + ".")
+    add("dns", "bot_measurement", "DNS lookup", "Resolved addresses: " + (", ".join(evidence.addresses) or "no answer") + ".",
+        host_measurement=True)
     for index, fetch in enumerate(evidence.fetches + evidence.quoted_fetches):
         source = f"{probe_name(fetch.profile)}: {fetch.start or fetch.final_url}"
         fact = f"HTTP {fetch.status}; final URL {fetch.final_url or 'unknown'}." if fetch.status is not None else (
@@ -160,7 +169,8 @@ def collect(
         )
         probe = probe_name(fetch.profile)
         add(f"probe.{index}", "bot_measurement", source, fact, usable_target_content=usable,
-            public=f"{probe[:1].upper()}{probe[1:]} of {fetch.start or fetch.final_url}: {fact}")
+            public=f"{probe[:1].upper()}{probe[1:]} of {fetch.start or fetch.final_url}: {fact}",
+            host_measurement=_target_url(fetch.start or fetch.final_url, evidence.domain))
         if fetch.title or fetch.excerpt:
             add(f"probe.text.{index}", "website_text", source,
                 f"Page supplied title {fetch.title!r}; excerpt {fetch.excerpt!r}.",
@@ -179,7 +189,7 @@ def collect(
         add("browser", "bot_measurement", "browser capture",
             f"Browser outcome: {outcome}; HTTP status {status if status is not None else 'unrecorded'}; "
             f"final URL {capture.final_url or 'unknown'}; error {capture.error or 'none'}.",
-            usable_target_content=usable)
+            usable_target_content=usable, host_measurement=_target_url(capture.final_url, evidence.domain))
         if "browser.image" in image_ids:
             add("browser.image", "fetched_corroboration", f"browser screenshot at {capture.final_url}",
                 "A bounded browser screenshot was supplied to the review model; its interpretation is advisory.", image=True)
