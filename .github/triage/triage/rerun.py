@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from triage import ai_review, live, render
 from triage.evidence import Evidence
 from triage.github_api import ThreadComment
+from triage.history import MANUAL, first_line, outcome, plain, rerun_line
 from triage.issue_form import IssueRequest
 from triage.state import MAX_STORED_BODY, TriageState, body_diff, body_sha
 
@@ -101,21 +102,18 @@ def next_state(request: IssueRequest, previous: TriageState | None, review: ai_r
     site_bound = bool(validated and any(
         observation.id in validated.site_observation_ids and observation.public_fact() for observation in validated.observations
     ))
-    recommendation = review.recommendation if review and not review.error else "no AI view"
+    recommendation = review.recommendation if review and not review.error else ""
     confidence = review.confidence if review and not review.error else ""
-    verdict = f"{recommendation.replace('_', ' ')} ({confidence})" if confidence else recommendation.replace("_", " ")
-    history = list(previous.history) if previous else []
+    history = [plain(line) for line in previous.history] if previous else []
     if previous is None:
-        history.append(f"{today}: first triage, suggested {verdict}")
+        history.append(first_line(today, recommendation, confidence))
     else:
-        was = previous.recommendation.replace("_", " ") or "nothing"
-        change = f"still {verdict}" if previous.recommendation == recommendation else f"{was} to {verdict}"
-        history.append(f"{today}: re-run after {trigger or 'a manual request'}, {change}")
+        history.append(rerun_line(today, trigger, previous.recommendation, recommendation, confidence))
     return TriageState(
         domain=request.domain or "",
         body_sha=body_sha(request.body),
         body=request.body[:MAX_STORED_BODY],
-        recommendation=recommendation if review and not review.error else (previous.recommendation if previous else ""),
+        recommendation=recommendation or (previous.recommendation if previous else ""),
         confidence=confidence,
         questions=review.questions if review and not review.error else [],
         site=render.first_sentence(validated.site) if site_bound and validated else "",
@@ -130,7 +128,4 @@ def next_state(request: IssueRequest, previous: TriageState | None, review: ai_r
 
 
 def rerun_text(previous: TriageState, state: TriageState, trigger: str) -> str:
-    was = previous.recommendation.replace("_", " ") or "nothing"
-    now = state.recommendation.replace("_", " ")
-    change = f"still {now}" if was == now else f"{was} to {now}"
-    return f"Re-triaged after {trigger or 'a manual request'}: {change}."
+    return f"Re-triaged after {trigger or MANUAL}{outcome(previous.recommendation, state.recommendation, '')}"

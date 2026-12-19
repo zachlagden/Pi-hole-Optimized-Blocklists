@@ -202,7 +202,7 @@ def test_unusable_replies_become_the_no_ai_view_path_with_the_reason(
     review = ai_review.review(evidence(), "", FAKE_KEY, today=date(2031, 4, 11))
     assert review.error == f"{kind}: {detail}" and review.recommendation == ""
     state = rerun.next_state(evidence().request, None, review, "", [])
-    assert state.history[-1].endswith("first triage, suggested no AI view")
+    assert state.history[-1].endswith(": first triage, with no AI view.")
 
 
 def test_refusal_and_cut_off_reach_every_caller(monkeypatch: pytest.MonkeyPatch) -> None:
