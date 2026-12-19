@@ -56,8 +56,17 @@ def is_buried(comments: list[dict], report: dict) -> bool:
     return any(c["user"].get("type") != "Bot" and c.get("author_association") != "OWNER" for c in later)
 
 
+class ReadOnlyViolation(Exception):
+    pass
+
+
+def refuse_write(request: httpx.Request) -> None:
+    if request.method not in {"GET", "HEAD"}:
+        raise ReadOnlyViolation(f"a read-only run tried to send {request.method} {request.url.path}")
+
+
 class GitHub:
-    def __init__(self, token: str, repository: str) -> None:
+    def __init__(self, token: str, repository: str, read_only: bool = False) -> None:
         self.repository = repository
         self.client = httpx.Client(
             base_url=API,
@@ -67,11 +76,13 @@ class GitHub:
                 "Accept": "application/vnd.github+json",
                 "X-GitHub-Api-Version": "2022-11-28",
             },
+            event_hooks={"request": [refuse_write]} if read_only else None,
         )
 
     @classmethod
-    def from_env(cls) -> "GitHub":
-        return cls(os.environ["GITHUB_TOKEN"], os.environ.get("GITHUB_REPOSITORY", "zachlagden/Pi-hole-Optimized-Blocklists"))
+    def from_env(cls, read_only: bool = False) -> "GitHub":
+        repository = os.environ.get("GITHUB_REPOSITORY", "zachlagden/Pi-hole-Optimized-Blocklists")
+        return cls(os.environ["GITHUB_TOKEN"], repository, read_only)
 
     def _get(self, path: str, **params: Any) -> Any:
         response = self.client.get(path, params=params or None)

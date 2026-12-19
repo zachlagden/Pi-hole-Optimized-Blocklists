@@ -108,7 +108,9 @@ def write_dry_run(options, number: int, comment: str | None, embed: dict, png: b
     (out / f"issue-{number}-labels.json").write_text(json.dumps({"add": sorted(plan.add), "remove": sorted(plan.remove), "notes": plan.notes}, indent=2))
     if png:
         (out / f"issue-{number}.png").write_bytes(png)
-    print(f"Dry run written to {out}")
+    if comment:
+        print(comment)
+    print(f"Dry run written to {out}. No comment, label or Discord message was sent.")
 
 
 def ai_failures(classification: ai_review.Classification | None, review: ai_review.Review | None = None) -> list[str]:
@@ -128,7 +130,9 @@ def deliver(
         embed.setdefault("fields", []).append(ai_failure_field(failures))
     if options.dry_run:
         write_dry_run(options, number, comment, embed, png, plan)
-        return 0
+        if failures:
+            print("Dry run failed: an AI call was unavailable.\n" + "\n".join(failures), file=sys.stderr)
+        return 1 if failures else 0
     if not plan.empty:
         github.edit_labels(number, plan.add, plan.remove)
     if comment:
@@ -158,7 +162,7 @@ def with_labels(issue: dict, plan: LabelPlan) -> dict:
 
 
 def run_issue(options: argparse.Namespace) -> int:
-    github = GitHub.from_env()
+    github = GitHub.from_env(read_only=options.dry_run)
     discord = make_discord(options)
     api_key = None if options.no_ai else os.environ.get("ANTHROPIC_API_KEY")
     issue = github.issue(options.number)
@@ -247,7 +251,7 @@ def ping_reply(options: argparse.Namespace, github: GitHub, issue: dict) -> None
 
 def make_discord(options: argparse.Namespace) -> Discord | None:
     webhook = os.environ.get("DISCORD_TRIAGE_WEBHOOK")
-    if options.no_discord or not webhook:
+    if options.no_discord or getattr(options, "dry_run", False) or not webhook:
         return None
     return Discord(webhook, os.environ.get("DISCORD_PING_USER_ID", ""))
 

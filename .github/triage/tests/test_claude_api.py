@@ -17,7 +17,7 @@ from triage import __main__ as cli
 from triage import ai_review, allow_reply, buildcheck, command_runner, commands, discord, fp_review, render, rerun, scheduled
 from triage.commands import Command
 from triage.evidence import Evidence
-from triage.github_api import GitHub, ThreadComment
+from triage.github_api import GitHub, ReadOnlyViolation, ThreadComment
 from triage.issue_form import IssueRequest, from_issue
 from triage.live import Fetch
 from triage.reputation import VirusTotal
@@ -395,6 +395,74 @@ def test_classification_failure_on_a_non_domain_issue_pings(monkeypatch: pytest.
     [payload] = webhook.payloads
     assert payload["content"].startswith("<@424242> ") and "An AI call failed" in payload["content"]
     assert "AuthenticationError: the API key was rejected" in payload["embeds"][0]["fields"][0]["value"]
+
+
+def test_dry_run_sends_nothing_and_fails_when_the_ai_is_unavailable(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    FakeApi(monkeypatch, failing(401, "authentication_error", "invalid x-api-key"))
+    webhook = Webhook(monkeypatch)
+    github, options = issue_run(monkeypatch, tmp_path, dry_run=True)
+    assert cli.make_discord(options) is None
+    assert cli.run_issue(options) == 1
+    assert github.writes == [] and webhook.payloads == []
+    captured = capsys.readouterr()
+    assert "No comment, label or Discord message was sent." in captured.out
+    assert "The AI review was unavailable for this run." in captured.out
+    assert "AuthenticationError" in captured.err and "AuthenticationError" not in captured.out
+    assert (tmp_path / "out" / "issue-7.md").exists()
+
+
+def test_dry_run_with_a_working_review_succeeds_and_prints_the_report(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    FakeApi(monkeypatch, replying(REVIEW_REPLY))
+    webhook = Webhook(monkeypatch)
+    github, options = issue_run(monkeypatch, tmp_path, dry_run=True)
+    monkeypatch.setattr(cli, "classify_issue", lambda *args: (None, cli.LabelPlan()))
+    assert cli.run_issue(options) == 0
+    assert github.writes == [] and webhook.payloads == []
+    output = capsys.readouterr().out
+    assert "### AI view (Claude Haiku 5.5, advisory only)" in output and "**Suggests:** needs info (low confidence)" in output
+    assert "ai usage: call=review model=claude-haiku-5-5 effort=medium" in output
+
+
+def test_dry_run_asks_for_a_read_only_github_client(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    asked: list[bool] = []
+    github, options = issue_run(monkeypatch, tmp_path, dry_run=True)
+
+    def from_env(read_only: bool = False) -> FakeGitHub:
+        asked.append(read_only)
+        return github
+
+    monkeypatch.setattr(cli.GitHub, "from_env", from_env)
+    monkeypatch.setattr(cli, "classify_issue", lambda *args: (None, cli.LabelPlan()))
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    assert cli.run_issue(options) == 0 and asked == [True]
+
+
+def test_read_only_github_client_refuses_every_write() -> None:
+    seen: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append(request.method)
+        return httpx.Response(200, json=[])
+
+    github = GitHub("fictional-token", "Acme/example", read_only=True)
+    hooks = github.client.event_hooks
+    github.client.close()
+    github.client = httpx.Client(base_url="https://api.example", transport=httpx.MockTransport(handle), event_hooks=hooks)
+    assert github.comments(7) == []
+    with pytest.raises(ReadOnlyViolation, match="POST"):
+        github.upsert_report(7, "report")
+    with pytest.raises(ReadOnlyViolation, match="POST"):
+        github.edit_labels(7, {"needs info"}, set())
+    with pytest.raises(ReadOnlyViolation, match="DELETE"):
+        github.edit_labels(7, set(), {"needs info"})
+    with pytest.raises(ReadOnlyViolation, match="PATCH"):
+        github.edit_comment(1, "body")
+    assert seen == ["GET", "GET"]
+    assert GitHub("fictional-token", "Acme/example").client.event_hooks["request"] == []
 
 
 def test_failed_usefulness_check_pings_and_still_reruns(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
