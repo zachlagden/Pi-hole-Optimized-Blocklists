@@ -8,7 +8,7 @@ from functools import partial
 from pathlib import Path
 from typing import TypeVar
 
-from triage import ai_review, command_runner, lint, live, render, reputation, rerun, scheduled, screenshot, signals
+from triage import ai_review, command_runner, lint, live, published, render, reputation, rerun, scheduled, screenshot, signals
 from triage.coverage import build_coverage
 from triage.discord import Discord, ai_failure_field, plain_embed, triage_embed
 from triage.domains import registrable, self_and_parents, shared_platform
@@ -48,6 +48,7 @@ def gather_repo_and_sources(evidence: Evidence, repo_root: Path) -> None:
         evidence.apex_coverage = build_coverage(
             apex, evidence.sources, custom_matches(repo_root, apex), whitelist_matches(repo_root, apex)
         )
+    evidence.published = attempt(evidence, "published lists", lambda: published.search_published({domain, apex}), None)
 
 
 def gather_reputation(evidence: Evidence, vt_key: str | None) -> None:
