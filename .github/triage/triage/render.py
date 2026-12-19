@@ -64,6 +64,10 @@ def _review_block(review: Review | None) -> list[str]:
     lines = heading + [
         f"**Suggests:** {suggestion_text(review.recommendation)} ({review.confidence} confidence)",
         "",
+    ]
+    if review.basis:
+        lines += [review.basis, ""]
+    lines += [
         f"**Impact:** {review.impact or 'unclear'}. {review.impact_reason}",
         "",
     ]

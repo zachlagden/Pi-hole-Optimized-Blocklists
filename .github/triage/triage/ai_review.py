@@ -10,6 +10,7 @@ from typing import Any, Literal
 import anthropic
 from anthropic.types import ImageBlockParam, OutputConfigParam, TextBlockParam
 
+from triage import basis
 from triage.evidence import Evidence
 from triage.domains import is_valid_domain
 from triage.state import TriageState
@@ -75,13 +76,23 @@ recommendation. If they cannot, it publishes "needs info" at low confidence inst
 that fits:
 - block: a feed observation for a threat-intelligence feed, a VirusTotal observation with at least
   {MIN_REPUTABLE_VT_HITS} reputable engines, or a screenshot for which you give a visual finding
-  other than ordinary_site.
+  other than ordinary_site. An advertising or tracking request has one more: when the observations
+  include {basis.ENDPOINT}, the bot's own measurements of the reviewed host (cname.chain, dns, a
+  probe or browser) carry a block whose suggested entry names that host.
 - allow: a screenshot of the site for which you give the visual finding ordinary_site, or a
-  repo.allow observation.
+  repo.allow observation. A false positive with neither has two more. {basis.LONE_FEED} is there
+  when one false-positive-prone feed alone lists the host and no reputable engine flags it.
+  {basis.REREGISTERED} is there when one feed lists a domain that was registered again after a gap
+  in its archive history and no reputable engine flags it. When the observations include either
+  one, an allow is published.
 - already_handled: listing.status, repo.block or repo.allow.
 - decline: scope.restriction, when the observations include it.
 Every supporting observation must be a bot measurement or an image. A reporter claim or a piece of
 website text among them makes the bot discard the recommendation, because nobody checked those.
+The bot adds a basis observation itself, after its own checks, and one says only that an answer
+can be published. It is no evidence for the answer, so decide from the rest of the evidence as if
+it were not there. An answer that only a basis observation carries is published at medium
+confidence at most, and the report says in the bot's words what it rests on.
 When the right recommendation has no support of this kind in the evidence, give it anyway with the
 bot measurements that come closest. The run log keeps your answer for the maintainer even when the
 public report falls back to "needs info".
@@ -216,7 +227,7 @@ supporting_observation_ids: the bot measurements and images that carry the recom
 reason_observation_ids: up to eight observations whose facts the report prints as its reasons, the
 most decisive first. Choose facts the reporter can check, such as the listing status, the feeds,
 VirusTotal, the registration age, the archive history and the browser outcome. Leave out
-target.host, the comments and anything that only restates the request.
+target.host, the basis observations, the comments and anything that only restates the request.
 site_observation_ids: up to two observations that say what the site is. The report prints them
 after "What the site is", and a maintainer may copy that line into a list file. Only three kinds of
 observation describe a site: a page title and excerpt (probe.text), the rendered page text
@@ -405,6 +416,7 @@ class Review:
     question_topics: list[str] = field(default_factory=list)
     impact: str = ""
     impact_reason: str = ""
+    basis: str = ""
     error: str | None = None
     observations: list[Observation] = field(default_factory=list)
     reason_observation_ids: list[str] = field(default_factory=list)
@@ -570,6 +582,24 @@ def describes_site(observation: Observation) -> bool:
     return observation.id.startswith("report.form.") and observation.source.lower().endswith(SITE_FIELD)
 
 
+def _reviewed_entry(review: Review, known: dict[str, Observation]) -> str:
+    target = known.get("target.host")
+    if target and is_valid_domain(target.fact) and review.suggested_entry in {target.fact, f"||{target.fact}^"}:
+        return review.suggested_entry
+    return ""
+
+
+def _carrying_basis(review: Review, known: dict[str, Observation], entry: str) -> Observation | None:
+    if review.recommendation == "allow":
+        return next((known[identifier] for identifier in basis.ALLOW_BASES if identifier in known), None)
+    measured = any(
+        identifier in known and known[identifier].host_measurement for identifier in review.supporting_observation_ids
+    )
+    if review.recommendation == "block" and "scope.restriction" not in known and entry and measured:
+        return known.get(basis.ENDPOINT)
+    return None
+
+
 def for_publication(review: Review) -> Review:
     known = {observation.id: observation for observation in review.observations}
     valid_visual = [
@@ -605,21 +635,20 @@ def for_publication(review: Review) -> Review:
     ))
     if review.recommendation == "block" and "scope.restriction" in known:
         supported = False
+    entry = _reviewed_entry(review, known)
+    carrying = _carrying_basis(review, known, entry) if references_valid and not supported else None
+    supported = supported or carrying is not None
     recommendation = review.recommendation if supported or review.recommendation == "needs_info" else "needs_info"
     confidence = review.confidence
     directly_observed = any(observation.usable_target_content for observation in review.observations)
     already_handled = any(
         identifier.startswith("repo.") or identifier in {"scope.restriction", "listing.status"} for identifier in supporting
     )
-    uncertain = bool(valid_visual) or (not directly_observed and not already_handled)
+    uncertain = bool(valid_visual) or carrying is not None or (not directly_observed and not already_handled)
     if not supported:
         confidence = "low"
     elif uncertain and confidence == "high":
         confidence = "medium"
-    target = known.get("target.host")
-    entry = ""
-    if target and is_valid_domain(target.fact) and review.suggested_entry in {target.fact, f"||{target.fact}^"}:
-        entry = review.suggested_entry
     return replace(
         review,
         recommendation=recommendation,
@@ -629,6 +658,7 @@ def for_publication(review: Review) -> Review:
         site_observation_ids=site_ids,
         impact=review.impact if review.impact in IMPACT_LABELS else "",
         impact_reason="Advisory impact estimate; not an independently verified fact.",
+        basis=public_text(carrying.public) if carrying else "",
         suggested_entry=entry if supported and recommendation in {"block", "allow"} else "",
         questions=fixed_questions(review.question_topics, recommendation == "needs_info" or bool(review.questions)),
         visual_findings=valid_visual,

@@ -39,3 +39,4 @@ when,run,calls,input_tokens,output_tokens,usd
 2026-12-19T14:58Z,check-c,27,343650,20916,0.04482
 2026-12-19T14:58Z,rewrite-final,27,343650,19632,0.04418
 2026-12-19T15:50Z,seven more local dry runs of issue 177 (outside the runner; estimated),21,95000,4500,0.0118
+2026-12-19T17:10Z,basis-smoke,9,105590,8129,0.01462
