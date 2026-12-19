@@ -80,11 +80,11 @@ def collect(
     for index, match in enumerate(evidence.custom):
         add(f"repo.block.{index}", "bot_measurement", match.path,
             f"Already blocked by {match.entry} at line {match.line} ({match.how}).",
-            ("decline",) if evidence.request.kind == "block" else ())
+            ("already_handled",) if evidence.request.kind == "block" else ())
     for index, match in enumerate(evidence.whitelist):
         add(f"repo.allow.{index}", "bot_measurement", "whitelist.txt",
             f"Already allowed by {match.entry} at line {match.line} ({match.how}).",
-            ("allow", "decline") if evidence.request.kind == "allow" else ())
+            ("allow", "already_handled") if evidence.request.kind == "allow" else ())
     for index, result in enumerate(evidence.sources):
         if result.error:
             add(f"feed.{index}", "bot_measurement", result.source.name, f"Feed check failed: {result.error}.")
@@ -103,7 +103,7 @@ def collect(
         add(f"published.{index}", "bot_measurement", "published list download", fact)
     if listing := listing_status(evidence):
         add("listing.status", "bot_measurement", "feed scan and published list check", listing.summary,
-            ("decline",) if listing.handled else ())
+            ("already_handled",) if listing.handled else ())
     if evidence.cname and evidence.cname.error:
         add("cname.chain", "bot_measurement", "DNS lookup of the CNAME chain", f"CNAME chain not checked: {evidence.cname.error}.")
     elif evidence.cname and evidence.cname.hops:

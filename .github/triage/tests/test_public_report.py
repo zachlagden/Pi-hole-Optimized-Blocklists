@@ -68,7 +68,7 @@ def review_for(item: Evidence) -> ai_review.Review:
     comment_ids = [observation.id for observation in observations if observation.id.startswith("report.comment.")]
     return ai_review._parse({
         "recommendation": "needs_info", "confidence": "low", "impact": "low",
-        "site_observation_ids": ["target.host", "vt.0"],
+        "site_observation_ids": ["vt.0", "probe.text.0"],
         "reason_observation_ids": ["target.host", "vt.0", "registration.age", "rank", "probe.0", *comment_ids],
     }, observations)
 
@@ -147,7 +147,7 @@ def test_email_footer_links_are_never_collected_or_fetched(monkeypatch: pytest.M
 def test_ai_input_and_observations_omit_quoted_email_and_footer_links() -> None:
     stripped = [ThreadComment(c.id, c.author, c.role, strip_email_reply(c.body)) for c in thread()]
     item = report_evidence(stripped)
-    content = ai_review._user_content(item, "", observations=collect(item, date(2031, 4, 11)), images={})
+    content = ai_review._user_content(item, observations=collect(item, date(2031, 4, 11)), images={}, today=date(2031, 4, 11))
     text = " ".join(part["text"] for part in content if part["type"] == "text")
     assert "worked for me" in text
     assert FAKE_TOKEN not in text and "Reply to this email directly" not in text and "wrote:" not in text
@@ -164,7 +164,8 @@ def test_public_ai_view_is_plain_prose_without_observation_tags_or_comment_echoe
     for tag in ("bot_measurement", "reporter_claim", "target.host", "vt.0", "report.comment", "Comment supplied"):
         assert tag not in block
     assert MAINTAINER_TEXT[:40] not in block and "worked for me" not in block
-    assert "**What the site is:** VirusTotal example.com: 0 malicious, 0 suspicious of 92" in block
+    assert "**What the site is:** Website text, unverified: title 'Acme'; excerpt ''." in block
+    assert "What the site is:** VirusTotal" not in block
     assert "- Reviewed host: example.com." in block
     assert "- Tranco rank: 4,197." in block
     assert "- Desktop HTTP probe of https://example.com/: HTTP 200; final URL https://www.example.com/." in block
@@ -177,6 +178,7 @@ def test_comment_only_site_selection_does_not_become_a_bound_site_note() -> None
     item = report_evidence(thread())
     observations = collect(item, date(2031, 4, 11))
     review = ai_review._parse({"recommendation": "needs_info", "site_observation_ids": ["report.comment.1"]}, observations)
-    assert "No referenced site observations" in review.site
+    assert review.site == "" and review.site_observation_ids == []
+    assert "What the site is" not in "\n".join(render._review_block(review))
     state = next_state(item.request, None, review, "", [], item)
     assert not state.site and not state.site_observation_bound

@@ -17,6 +17,10 @@ from triage.wayback import describe as describe_archive
 
 LEAN_LABEL = {TOWARD_BLOCK: "Points to block", TOWARD_ALLOW: "Points to allow", NOTE: "Note"}
 UNSAFE_MD_RE = re.compile(r"[<>`|\[\]]")
+SUGGESTION_TEXT = {
+    "already_handled": "no change needed, the lists already do what this issue asks",
+    "needs_info": "needs info",
+}
 
 
 def safe(text: str, limit: int = 160) -> str:
@@ -199,6 +203,10 @@ def facts_text(evidence: Evidence, signals: list[Signal], bar: tuple[bool, str] 
     return "\n".join(f"{title}:\n" + "\n".join(f"- {line}" for line in lines) for title, lines in sections)
 
 
+def suggestion_text(recommendation: str) -> str:
+    return SUGGESTION_TEXT.get(recommendation, recommendation.replace("_", " "))
+
+
 def _review_block(review: Review | None) -> list[str]:
     if review is None:
         return []
@@ -207,13 +215,13 @@ def _review_block(review: Review | None) -> list[str]:
         return heading + [UNAVAILABLE_NOTICE, ""]
     review = for_publication(review)
     lines = heading + [
-        f"**Suggests:** {review.recommendation.replace('_', ' ')} ({review.confidence} confidence)",
+        f"**Suggests:** {suggestion_text(review.recommendation)} ({review.confidence} confidence)",
         "",
         f"**Impact:** {review.impact or 'unclear'}. {review.impact_reason}",
         "",
-        f"**What the site is:** {review.site}",
-        "",
     ]
+    if review.site:
+        lines += [f"**What the site is:** {review.site}", ""]
     lines += [f"- {reason}" for reason in review.reasons]
     if review.suggested_entry:
         lines += ["", f"**Suggested entry:** `{review.suggested_entry.replace('`', '')}`"]

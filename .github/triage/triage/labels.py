@@ -4,6 +4,7 @@ TYPE_LABELS = {"blocklist", "whitelist", "bug", "enhancement"}
 IMPACT_LABELS = {"high": "impact: high", "medium": "impact: medium", "low": "impact: low"}
 NEEDS_INFO = "needs info"
 KIND_BY_LABEL = {"blocklist": "block", "whitelist": "allow"}
+DECIDED = {"block", "allow", "decline", "already_handled"}
 
 IMPACT_RUBRIC = """\
 Impact says how much the outcome matters to users of the lists.
@@ -60,7 +61,7 @@ def plan_needs_info(current: set[str], recommendation: str) -> LabelPlan:
     if recommendation == "needs_info" and NEEDS_INFO not in current:
         plan.add.add(NEEDS_INFO)
         plan.notes.append("needs info: the AI review found the evidence too thin to decide")
-    elif recommendation in {"block", "allow", "decline"} and NEEDS_INFO in current:
+    elif recommendation in DECIDED and NEEDS_INFO in current:
         plan.remove.add(NEEDS_INFO)
         plan.notes.append("needs info removed: the AI review now has enough to suggest a decision")
     return plan

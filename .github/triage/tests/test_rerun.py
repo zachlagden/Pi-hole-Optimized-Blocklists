@@ -3,7 +3,7 @@ from typing import Any
 import pytest
 from pytest import MonkeyPatch
 
-from triage import rerun
+from triage import ai_review, rerun
 from triage.github_api import ThreadComment
 from triage.issue_form import from_issue
 from triage.labels import plan_needs_info
@@ -155,3 +155,30 @@ def test_markdown_url_does_not_rerun_as_a_different_path() -> None:
     edited = BODY + "\n**https://reports.example/path**"
     state = saved_state(seen_urls=["https://reports.example/path"])
     assert rerun.new_urls(from_issue(issue(edited)), [], state) == []
+
+
+def test_state_written_before_already_handled_existed_still_loads() -> None:
+    import base64
+    import json
+
+    legacy = {
+        "domain": "reports.example", "body_sha": "0" * 16, "recommendation": "decline", "confidence": "high",
+        "questions": ["Which path?"], "site": "Legacy freeform site text", "history": ["2031-04-10: first triage, suggested decline (high)"],
+        "impact_reason": "a key no current version reads",
+    }
+    marker = "<!-- triage-state:" + base64.b64encode(json.dumps(legacy).encode()).decode() + " -->"
+    state = parse_state(f"report\n{marker}")
+    assert state is not None and state.recommendation == "decline" and state.questions == ["Which path?"]
+    assert not state.site_observation_bound and state.title == ""
+    assert "last_suggestion\": \"decline\"" in ai_review._previous_text(state)
+    next_one = rerun.next_state(
+        from_issue(issue(BODY)), state, ai_review.Review(recommendation="already_handled", confidence="high"), "an edit", [],
+    )
+    assert next_one.recommendation == "already_handled"
+    assert next_one.history[-1].endswith("re-run after an edit, decline to already handled (high)")
+
+
+def test_already_handled_clears_needs_info_like_any_decision() -> None:
+    plan = plan_needs_info({"needs info"}, "already_handled")
+    assert plan.remove == {"needs info"} and not plan.add
+    assert plan_needs_info(set(), "already_handled").empty

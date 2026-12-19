@@ -24,8 +24,26 @@ def trim_sentences(text: str, limit: int) -> str:
     return prefix[:boundary].rstrip() + "…" if boundary > 0 else "…"
 
 
+QUESTION_TEXT = {
+    "evidence": SAFE_QUESTION,
+    "serving_hostnames": (
+        "Which exact hostnames load the ads or receive the tracking requests? Your Pi-hole query log lists them "
+        "while the app or page is open. Share only the hostnames, with anything personal removed."
+    ),
+    "what_broke": (
+        "What stopped working, and in which app or on which site? A short description is enough. "
+        "Remove all personal and confidential information."
+    ),
+}
+
+
 def safe_questions(questions: list[str], needs_info: bool = False) -> list[str]:
     return [SAFE_QUESTION] if questions or needs_info else []
+
+
+def fixed_questions(topics: list[str], needs_info: bool = False) -> list[str]:
+    chosen = [QUESTION_TEXT[topic] for topic in dict.fromkeys(topics) if topic in QUESTION_TEXT]
+    return chosen or safe_questions([], needs_info)
 
 
 SCOPE_KEYS = {

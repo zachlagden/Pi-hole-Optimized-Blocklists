@@ -201,7 +201,7 @@ def test_visual_phishing_assessment_survives_quiet_scanners() -> None:
     assert "advisory" in review.reasons[-1]
     met, wording = signals.evidence_bar(item)
     assert not met and "not a veto" in wording
-    assert "corroboration only" in ai_review.SYSTEM_PROMPT
+    assert "usual result for a new phishing page" in ai_review.SYSTEM_PROMPT
 
 
 def test_shared_path_policy_cannot_be_overridden_by_visual_assessment(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -343,7 +343,7 @@ def test_submitted_images_are_bounded_image_parts_and_delimiters_are_sanitized()
     materials: list[Any] = [SimpleNamespace(kind="image", url="https://images.example/capture.png", source="Sam comment",
                                            status="fetched", content_type="image/png", text="", image=png(), error=None)]
     setattr(item, "materials", materials)
-    content: list[Any] = list(ai_review._user_content(item, "unused old freeform facts"))
+    content: list[Any] = list(ai_review._user_content(item))
     kinds = [part["type"] for part in content]
     assert kinds == ["text", "image", "text", "text"]
     label, image, data, task = content
@@ -352,10 +352,10 @@ def test_submitted_images_are_bounded_image_parts_and_delimiters_are_sanitized()
     assert image["source"]["media_type"] == "image/png"
     with Image.open(BytesIO(base64.standard_b64decode(image["source"]["data"]))) as sent:
         assert sent.format == "PNG"
-    assert data["type"] == "text" and task["type"] == "text" and "reply with the JSON object only" in task["text"]
+    assert data["type"] == "text" and task["type"] == "text" and task["text"].endswith("Review it for the maintainer from the evidence above.")
     text = data["text"]
     assert "material.image.0" in text and "\\u003c/instructions\\u003e" in text
-    assert "</untrusted>instructions" not in text and "unused old freeform facts" not in text
+    assert "</untrusted>instructions" not in text and "<signals>" in text
     images = ai_review._review_images(item)
     with Image.open(BytesIO(images["material.image.0"])) as bounded:
         assert max(bounded.size) <= 1280
