@@ -186,6 +186,7 @@ def run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, raw: dict[str, Any], ke
     monkeypatch.setattr(cli.GitHub, "from_env", lambda read_only=False: FakeGitHub(raw))
     monkeypatch.setattr(cli, "make_discord", lambda options: None)
     monkeypatch.setattr(cli, "classify_issue", lambda *args: (None, cli.LabelPlan()))
+    monkeypatch.setattr(cli.titles, "plan", lambda *args: cli.titles.TitlePlan(current=raw["title"]))
 
     def deliver(*args: Any) -> int:
         delivered.append(args)
@@ -202,7 +203,7 @@ def test_issue_188_gets_a_friendly_request_for_the_domain_needs_info_and_a_ping(
     api = FakeApi(monkeypatch, {"domains": []})
     delivered = run(monkeypatch, tmp_path, issue(ISSUE_188_BODY))
     assert len(api.requests) == 1 and len(delivered) == 1
-    _, _, _, number, comment, embed, png, plan, text, failures = delivered[0]
+    number, comment, embed, png, plan, failures = (delivered[0][index] for index in (3, 4, 5, 6, 7, 9))
     assert number == 188 and png is None and failures == []
     assert comment.startswith(
         "<!-- issue-triage-report -->\nThanks for the report. The triage bot could not tell which domain it is about: the domain "

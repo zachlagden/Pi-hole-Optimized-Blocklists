@@ -319,6 +319,9 @@ class FakeGitHub:
     def edit_labels(self, number: int, add: set[str], remove: set[str]) -> None:
         self.writes.append(("labels", number, add, remove))
 
+    def edit_title(self, number: int, title: str) -> None:
+        self.writes.append(("title", number, title))
+
     def upsert_report(self, number: int, body: str) -> str:
         self.writes.append(("report", number, body))
         return "https://example.com/issues/7#issuecomment-1"
@@ -391,10 +394,11 @@ def test_classification_failure_on_a_non_domain_issue_pings(monkeypatch: pytest.
     webhook = Webhook(monkeypatch)
     github, options = issue_run(monkeypatch, tmp_path, dry_run=False, body="The build is broken")
     github.raw["labels"] = [{"name": "bug"}]
-    assert cli.run_issue(options) == 0 and github.writes == []
+    assert cli.run_issue(options) == 0 and github.writes == [("title", 7, "[Bug] Acme block report")]
     [payload] = webhook.payloads
     assert payload["content"].startswith("<@424242> ") and "An AI call failed" in payload["content"]
-    assert "AuthenticationError: the API key was rejected" in payload["embeds"][0]["fields"][0]["value"]
+    expected = "AuthenticationError: the API key was rejected (HTTP 401, authentication_error: invalid x-api-key)"
+    assert payload["embeds"][0]["fields"][0]["value"] == f"Issue classification: {expected}\nIssue title: {expected}"
 
 
 def test_dry_run_sends_nothing_and_fails_when_the_ai_is_unavailable(

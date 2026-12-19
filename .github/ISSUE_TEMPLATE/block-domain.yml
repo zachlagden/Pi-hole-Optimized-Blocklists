@@ -1,6 +1,6 @@
 name: Block Domain
 description: Request a domain to be added to the blocklist
-title: "Block "
+title: "[Block] "
 labels: ["blocklist"]
 body:
   - type: markdown

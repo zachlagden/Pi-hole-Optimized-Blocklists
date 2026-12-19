@@ -58,6 +58,12 @@ def registrable_label(domain: str) -> str:
     return _extractor()(domain).domain or domain.split(".")[0]
 
 
+def split_suffix(domain: str) -> tuple[str, str]:
+    parts = _extractor()(domain)
+    name = ".".join(part for part in (parts.subdomain, parts.domain) if part)
+    return name, parts.suffix
+
+
 def self_and_parents(domain: str) -> list[str]:
     base = registrable(domain)
     labels = domain.split(".")
