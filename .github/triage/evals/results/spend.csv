@@ -1,0 +1,4 @@
+when,run,calls,input_tokens,output_tokens,usd
+2026-12-19T14:12Z,baseline-medium,173,534409,52603,0.07974
+2026-12-19T14:12Z,baseline-medium,5,3896,121,0.00045
+2026-12-19T14:12Z,baseline-medium,6,4630,144,0.00053
