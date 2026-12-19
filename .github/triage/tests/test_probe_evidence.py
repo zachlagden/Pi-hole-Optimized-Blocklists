@@ -180,7 +180,7 @@ def test_browser_redirect_and_method_guards(monkeypatch: MonkeyPatch, url: str, 
 def test_browser_request_navigation_transfer_and_elapsed_budgets(monkeypatch: MonkeyPatch) -> None:
     monkeypatch.setattr(screenshot, "safe_url", lambda url: True)
     budget = screenshot._BrowserBudget(requests=screenshot.MAX_REQUESTS)
-    assert budget.allow("https://example.com/path", "GET", False) == "browser request budget exhausted (60 requests)"
+    assert budget.allow("https://example.com/path", "GET", False) == f"browser request budget exhausted ({screenshot.MAX_REQUESTS} requests)"
     budget = screenshot._BrowserBudget(navigations=screenshot.MAX_NAVIGATIONS)
     assert budget.allow("https://example.com/path", "GET", True) == "browser navigation budget exhausted (8 navigations)"
     budget = screenshot._BrowserBudget(deadline=time.monotonic() - 1)
@@ -194,6 +194,12 @@ def test_browser_request_navigation_transfer_and_elapsed_budgets(monkeypatch: Mo
     assert budget.receive("example-resource", 1) == "browser time budget exhausted"
 
 
+def test_the_request_limit_leaves_bytes_and_time_as_the_usual_bound() -> None:
+    bounds = (screenshot.MAX_REQUESTS, screenshot.MAX_NAVIGATIONS, screenshot.MAX_TRANSFER, screenshot.MAX_RESOURCE)
+    assert bounds == (300, 8, 8_000_000, 2_000_000)
+    assert 34 < screenshot._BrowserBudget().deadline - time.monotonic() <= 35
+
+
 def test_a_request_seen_by_both_guards_is_counted_once(monkeypatch: MonkeyPatch) -> None:
     monkeypatch.setattr(screenshot, "safe_url", lambda url: True)
     page = cast(Page, FakePage("example"))
@@ -203,8 +209,8 @@ def test_a_request_seen_by_both_guards_is_counted_once(monkeypatch: MonkeyPatch)
         assert budget.allow(request.url, request.method, False) is None
         assert screenshot._context_request_reason(cast(Request, request), page, budget) is None
     assert budget.requests == screenshot.MAX_REQUESTS and budget.exhausted is None
-    assert budget.allow(request.url, request.method, False) == "browser request budget exhausted (60 requests)"
-    assert screenshot._context_request_reason(cast(Request, request), page, budget) == "browser request budget exhausted (60 requests)"
+    assert budget.allow(request.url, request.method, False) == f"browser request budget exhausted ({screenshot.MAX_REQUESTS} requests)"
+    assert screenshot._context_request_reason(cast(Request, request), page, budget) == f"browser request budget exhausted ({screenshot.MAX_REQUESTS} requests)"
 
 
 def test_route_guard_still_refuses_unsafe_and_late_requests_without_counting(monkeypatch: MonkeyPatch) -> None:
