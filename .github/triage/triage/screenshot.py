@@ -12,6 +12,7 @@ MAX_REQUESTS = 60
 MAX_NAVIGATIONS = 8
 MAX_TRANSFER = 8_000_000
 MAX_RESOURCE = 2_000_000
+REQUEST_ALREADY_GONE = "Invalid InterceptionId"
 
 
 @dataclass
@@ -33,25 +34,35 @@ class _BrowserBudget:
     resources: dict[str, int] = field(default_factory=dict)
     exhausted: str | None = None
 
-    def allow(self, url: str, method: str, navigation: bool) -> str | None:
-        self.requests += 1
-        self.navigations += int(navigation)
-        if self.requests > MAX_REQUESTS or self.navigations > MAX_NAVIGATIONS or time.monotonic() >= self.deadline:
-            self.exhausted = self.exhausted or "browser request, navigation or time budget exhausted"
-        if self.exhausted:
+    def _spent(self) -> str | None:
+        if time.monotonic() >= self.deadline:
+            self.exhausted = self.exhausted or "browser time budget exhausted"
+        return self.exhausted
+
+    def refusal(self, url: str, method: str) -> str | None:
+        if self._spent():
             return self.exhausted
         if method != "GET" or not safe_url(url):
             return "unsafe browser request aborted"
-        if time.monotonic() >= self.deadline:
-            self.exhausted = "browser time budget exhausted"
-        return self.exhausted
+        return self._spent()
+
+    def allow(self, url: str, method: str, navigation: bool) -> str | None:
+        self.requests += 1
+        self.navigations += int(navigation)
+        if self.requests > MAX_REQUESTS:
+            self.exhausted = self.exhausted or f"browser request budget exhausted ({MAX_REQUESTS} requests)"
+        elif self.navigations > MAX_NAVIGATIONS:
+            self.exhausted = self.exhausted or f"browser navigation budget exhausted ({MAX_NAVIGATIONS} navigations)"
+        return self.refusal(url, method)
 
     def receive(self, request_id: str, amount: int) -> str | None:
         self.transferred += max(0, amount)
         self.resources[request_id] = self.resources.get(request_id, 0) + max(0, amount)
-        if self.transferred > MAX_TRANSFER or self.resources[request_id] > MAX_RESOURCE or time.monotonic() >= self.deadline:
-            self.exhausted = "browser transfer or time budget exhausted"
-        return self.exhausted
+        if self.transferred > MAX_TRANSFER:
+            self.exhausted = self.exhausted or f"browser transfer budget exhausted ({MAX_TRANSFER:,} bytes)"
+        elif self.resources[request_id] > MAX_RESOURCE:
+            self.exhausted = self.exhausted or f"browser resource exceeds byte budget ({MAX_RESOURCE:,} bytes)"
+        return self._spent()
 
 
 def _context_request_reason(request: "Request", page: "Page", budget: _BrowserBudget) -> str | None:
@@ -60,7 +71,7 @@ def _context_request_reason(request: "Request", page: "Page", budget: _BrowserBu
             return "child-frame or worker request blocked by single-page capture boundary"
     except Exception:
         return "unattributed or worker request blocked by single-page capture boundary"
-    return budget.allow(request.url, request.method, False)
+    return budget.refusal(request.url, request.method)
 
 
 def _open(page: "Page", domain: str, url: str | None, error_type: type[Exception]) -> "Response | None":
@@ -156,6 +167,14 @@ def capture(domain: str, url: str | None = None) -> Capture:
                 if message.text == "issue-triage: worker blocked":
                     failure = failure or "worker creation blocked by single-page capture boundary"
 
+            def answer(method: str, params: dict[str, Any]) -> None:
+                nonlocal failure
+                try:
+                    session.send(method, params)
+                except Error as error:
+                    if REQUEST_ALREADY_GONE not in str(error):
+                        failure = failure or f"browser interception failed ({str(error).splitlines()[0][:120]})"
+
             def guard(event: dict[str, Any]) -> None:
                 nonlocal failure
                 request = event.get("request", {})
@@ -166,9 +185,9 @@ def capture(domain: str, url: str | None = None) -> Capture:
                 )
                 if reason:
                     failure = failure or reason
-                    session.send("Fetch.failRequest", {"requestId": event["requestId"], "errorReason": "BlockedByClient"})
+                    answer("Fetch.failRequest", {"requestId": event["requestId"], "errorReason": "BlockedByClient"})
                 else:
-                    session.send("Fetch.continueRequest", {"requestId": event["requestId"]})
+                    answer("Fetch.continueRequest", {"requestId": event["requestId"]})
 
             def reject_websocket(route: "WebSocketRoute") -> None:
                 route.close()
