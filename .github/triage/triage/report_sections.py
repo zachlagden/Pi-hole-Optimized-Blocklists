@@ -119,7 +119,10 @@ def registration_lines(evidence: Evidence) -> list[str]:
     if evidence.archive:
         lines.append(safe(describe_archive(evidence.archive, None if evidence.platform else registered_on(evidence)), 600).rstrip("."))
     rank = evidence.tranco_rank or evidence.apex_tranco_rank
-    lines.append(f"Tranco rank: {rank:,}" if rank else "Tranco rank: not in the top 1M")
+    if not evidence.tranco_checked:
+        lines.append("Tranco rank: not checked")
+    else:
+        lines.append(f"Tranco rank: {rank:,}" if rank else "Tranco rank: not in the top 1M")
     return lines
 
 

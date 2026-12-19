@@ -8,7 +8,7 @@ if TYPE_CHECKING:
     from playwright.sync_api import ConsoleMessage, Page, Request, Response, Route, WebSocketRoute
 
 MAX_TEXT = 6000
-MAX_REQUESTS = 60
+MAX_REQUESTS = 300
 MAX_NAVIGATIONS = 8
 MAX_TRANSFER = 8_000_000
 MAX_RESOURCE = 2_000_000

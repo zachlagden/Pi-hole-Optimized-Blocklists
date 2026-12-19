@@ -36,6 +36,7 @@ class Evidence:
     archive: ArchiveHistory | None = None
     tranco_rank: int | None = None
     apex_tranco_rank: int | None = None
+    tranco_checked: bool = True
     addresses: list[str] = field(default_factory=list)
     fetches: list[Fetch] = field(default_factory=list)
     quoted_fetches: list[Fetch] = field(default_factory=list)

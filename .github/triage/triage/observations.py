@@ -153,8 +153,12 @@ def collect(
         add("history.wayback", "bot_measurement", "Wayback Machine capture index",
             describe_archive(evidence.archive, None if evidence.platform else registered_on(evidence)))
     rank = evidence.tranco_rank or evidence.apex_tranco_rank
-    add("rank", "bot_measurement", "Tranco", f"Recorded rank: {rank:,}." if rank else "Not in the top 1M.",
-        public=f"Tranco rank: {rank:,}." if rank else "Not in the Tranco top 1M.")
+    if not evidence.tranco_checked:
+        add("rank", "bot_measurement", "Tranco", "Tranco rank not checked: the lookup gave no ranks, so the rank is unknown, not low.",
+            public="Tranco rank: not checked.")
+    else:
+        add("rank", "bot_measurement", "Tranco", f"Recorded rank: {rank:,}." if rank else "Not in the top 1M.",
+            public=f"Tranco rank: {rank:,}." if rank else "Not in the Tranco top 1M.")
     add("dns", "bot_measurement", "DNS lookup", "Resolved addresses: " + (", ".join(evidence.addresses) or "no answer") + ".",
         host_measurement=True)
     for index, fetch in enumerate(evidence.fetches + evidence.quoted_fetches):

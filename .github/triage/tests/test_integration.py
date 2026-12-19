@@ -78,9 +78,8 @@ def test_run_issue_passes_observation_date_and_materials_before_ai(monkeypatch: 
     monkeypatch.setenv("ANTHROPIC_API_KEY", "fictional-test-key")
     seen: list[str] = []
 
-    def review(evidence: Evidence, facts: str, api_key: str, previous: TriageState | None, today: date | None = None) -> ai_review.Review:
+    def review(evidence: Evidence, api_key: str, previous: TriageState | None, today: date | None = None) -> ai_review.Review:
         assert today == date(2031, 4, 11) and evidence.materials
-        assert "Referenced materials" in facts
         seen.append("review")
         return ai_review.Review(recommendation="needs_info", confidence="low")
 
