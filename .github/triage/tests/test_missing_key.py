@@ -61,11 +61,26 @@ def test_issue_run_with_a_key_or_with_ai_turned_off_adds_no_notice(monkeypatch: 
     assert NOTICE not in capsys.readouterr().err
 
 
-def test_dry_run_without_a_key_warns_and_still_passes(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+@pytest.mark.parametrize("value", [None, ""])
+def test_dry_run_without_a_key_warns_and_fails(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path, value: str | None) -> None:
+    if value is None:
+        monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    else:
+        monkeypatch.setenv("ANTHROPIC_API_KEY", value)
     discord = RecordingDiscord()
-    assert deliver(discord, options(dry_run=True, out=str(tmp_path))) == 0
-    assert discord.sent == [] and f"::warning::{NOTICE}" in capsys.readouterr().err
+    assert deliver(discord, options(dry_run=True, out=str(tmp_path))) == 1
+    captured = capsys.readouterr()
+    assert discord.sent == [] and f"::warning::{NOTICE}" in captured.err
+    assert f"Dry run failed: {NOTICE} Pass --no-ai to run without the AI review." in captured.err
+    assert "No comment, label or Discord message was sent." in captured.out
+
+
+def test_dry_run_passes_with_a_key_or_with_ai_turned_off(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "fictional-anthropic-key-0000")
+    assert deliver(RecordingDiscord(), options(dry_run=True, out=str(tmp_path))) == 0
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    assert deliver(RecordingDiscord(), options(dry_run=True, no_ai=True, out=str(tmp_path))) == 0
+    assert "Dry run failed" not in capsys.readouterr().err
 
 
 def weekly(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, blocks: list[buildcheck.NewBlock]) -> tuple[RecordingDiscord, buildcheck.BuildReport]:

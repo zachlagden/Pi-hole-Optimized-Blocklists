@@ -164,7 +164,9 @@ def deliver(
         write_dry_run(options, number, comment, embed, png, plan, title)
         if failures:
             print("Dry run failed: an AI call was unavailable.\n" + "\n".join(failures), file=sys.stderr)
-        return 1 if failures else 0
+        if skipped:
+            print(f"Dry run failed: {AI_SKIPPED_NOTICE} Pass --no-ai to run without the AI review.", file=sys.stderr)
+        return 1 if failures or skipped else 0
     if not plan.empty:
         github.edit_labels(number, plan.add, plan.remove)
     if title and title.change:

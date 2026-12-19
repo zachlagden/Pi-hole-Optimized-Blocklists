@@ -180,16 +180,45 @@ def test_browser_redirect_and_method_guards(monkeypatch: MonkeyPatch, url: str, 
 def test_browser_request_navigation_transfer_and_elapsed_budgets(monkeypatch: MonkeyPatch) -> None:
     monkeypatch.setattr(screenshot, "safe_url", lambda url: True)
     budget = screenshot._BrowserBudget(requests=screenshot.MAX_REQUESTS)
-    assert budget.allow("https://example.com/path", "GET", False)
+    assert budget.allow("https://example.com/path", "GET", False) == "browser request budget exhausted (60 requests)"
     budget = screenshot._BrowserBudget(navigations=screenshot.MAX_NAVIGATIONS)
-    assert budget.allow("https://example.com/path", "GET", True)
+    assert budget.allow("https://example.com/path", "GET", True) == "browser navigation budget exhausted (8 navigations)"
     budget = screenshot._BrowserBudget(deadline=time.monotonic() - 1)
-    assert budget.allow("https://example.com/path", "GET", False)
+    assert budget.allow("https://example.com/path", "GET", False) == "browser time budget exhausted"
     budget = screenshot._BrowserBudget()
-    assert budget.receive("example-resource", screenshot.MAX_RESOURCE + 1)
-    assert budget.allow("https://example.com/path", "GET", False)
+    assert budget.receive("example-resource", screenshot.MAX_RESOURCE + 1) == "browser resource exceeds byte budget (2,000,000 bytes)"
+    assert budget.allow("https://example.com/path", "GET", False) == "browser resource exceeds byte budget (2,000,000 bytes)"
     budget = screenshot._BrowserBudget(transferred=screenshot.MAX_TRANSFER)
-    assert budget.receive("example-resource", 1)
+    assert budget.receive("example-resource", 1) == "browser transfer budget exhausted (8,000,000 bytes)"
+    budget = screenshot._BrowserBudget(deadline=time.monotonic() - 1)
+    assert budget.receive("example-resource", 1) == "browser time budget exhausted"
+
+
+def test_a_request_seen_by_both_guards_is_counted_once(monkeypatch: MonkeyPatch) -> None:
+    monkeypatch.setattr(screenshot, "safe_url", lambda url: True)
+    page = cast(Page, FakePage("example"))
+    request = SimpleNamespace(url="https://example.com/resource", method="GET", frame="main")
+    budget = screenshot._BrowserBudget()
+    for _ in range(screenshot.MAX_REQUESTS):
+        assert budget.allow(request.url, request.method, False) is None
+        assert screenshot._context_request_reason(cast(Request, request), page, budget) is None
+    assert budget.requests == screenshot.MAX_REQUESTS and budget.exhausted is None
+    assert budget.allow(request.url, request.method, False) == "browser request budget exhausted (60 requests)"
+    assert screenshot._context_request_reason(cast(Request, request), page, budget) == "browser request budget exhausted (60 requests)"
+
+
+def test_route_guard_still_refuses_unsafe_and_late_requests_without_counting(monkeypatch: MonkeyPatch) -> None:
+    monkeypatch.setattr(screenshot, "safe_url", lambda url: url.startswith("https://example.com/"))
+    page = cast(Page, FakePage("example"))
+    budget = screenshot._BrowserBudget()
+    private = SimpleNamespace(url="http://127.0.0.1/private", method="GET", frame="main")
+    post = SimpleNamespace(url="https://example.com/payment", method="POST", frame="main")
+    assert screenshot._context_request_reason(cast(Request, private), page, budget) == "unsafe browser request aborted"
+    assert screenshot._context_request_reason(cast(Request, post), page, budget) == "unsafe browser request aborted"
+    assert budget.requests == 0 and budget.exhausted is None
+    late = screenshot._BrowserBudget(deadline=time.monotonic() - 1)
+    allowed = SimpleNamespace(url="https://example.com/resource", method="GET", frame="main")
+    assert screenshot._context_request_reason(cast(Request, allowed), page, late) == "browser time budget exhausted"
 
 
 def test_child_frame_popup_and_worker_requests_are_denied(monkeypatch: MonkeyPatch) -> None:
@@ -300,6 +329,55 @@ def test_native_browser_capture_preserves_safe_timeout_and_checks_redirects(monk
     assert browser.closed and "SharedWorker" in browser.context.worker_script
     assert ("Fetch.continueRequest", {"requestId": "first"}) in browser.context.session.calls
     assert ("Fetch.failRequest", {"requestId": "redirect", "errorReason": "BlockedByClient"}) in browser.context.session.calls
+
+
+class RefusingSession(FakeSession):
+    def __init__(self, message: str) -> None:
+        super().__init__()
+        self.message = message
+
+    def send(self, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+        if method in {"Fetch.failRequest", "Fetch.continueRequest"}:
+            self.calls.append((method, params))
+            raise Error(f"CDPSession.send: Protocol error ({method}): {self.message}")
+        return super().send(method, params)
+
+
+def capture_with_session(monkeypatch: MonkeyPatch, session: FakeSession, destinations: list[str]) -> screenshot.Capture:
+    import playwright.sync_api
+
+    browser = FakeBrowser()
+    browser.context.session = session
+    monkeypatch.setattr(playwright.sync_api, "sync_playwright", lambda: FakePlaywright(browser))
+    monkeypatch.setattr(screenshot, "safe_url", lambda url: url.startswith("https://example.com/"))
+
+    def open_page(page: Page, domain: str, url: str | None, error_type: type[Exception]) -> None:
+        for index, destination in enumerate(destinations):
+            session.handlers["Fetch.requestPaused"]({"requestId": f"job-{index}", "frameId": "main", "resourceType": "Image", "request": {"url": destination, "method": "GET"}})
+        browser.context.page.handlers["response"](SimpleNamespace(request=SimpleNamespace(is_navigation_request=lambda: True), frame="main", status=200, headers={}))
+
+    monkeypatch.setattr(screenshot, "_open", open_page)
+    monkeypatch.setattr(FakeBrowserPage, "wait_for_timeout", lambda self, milliseconds: None, raising=False)
+    result = screenshot.capture("example.com", "https://example.com/path")
+    assert browser.closed
+    return result
+
+
+def test_a_paused_request_that_already_ended_does_not_break_the_capture(monkeypatch: MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    session = RefusingSession("Invalid InterceptionId.")
+    result = capture_with_session(monkeypatch, session, ["https://example.com/a.png", "http://127.0.0.1/private", "https://example.com/b.png"])
+    assert [method for method, _ in session.calls if method.startswith("Fetch.") and method != "Fetch.enable"] == [
+        "Fetch.continueRequest", "Fetch.failRequest", "Fetch.continueRequest",
+    ]
+    assert result.error == "unsafe browser request aborted" and result.outcome == "partial" and result.text and result.png
+    assert capsys.readouterr().err == ""
+
+
+def test_another_interception_error_is_reported_as_a_capture_failure(monkeypatch: MonkeyPatch) -> None:
+    session = RefusingSession("Target closed.")
+    result = capture_with_session(monkeypatch, session, ["https://example.com/a.png"])
+    assert result.error == "browser interception failed (CDPSession.send: Protocol error (Fetch.continueRequest): Target closed.)"
+    assert result.outcome == "partial"
 
 
 def test_compressed_response_is_rejected_before_decoding(monkeypatch: MonkeyPatch) -> None:

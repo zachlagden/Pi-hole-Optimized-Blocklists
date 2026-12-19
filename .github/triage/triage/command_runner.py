@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
@@ -191,15 +192,25 @@ def handle(github: GitHub, ops: RepoOps, issue: dict, command: Command, comment_
     return CommandOutcome("pending_publication", merged.pr, merged.pr_url, merged.skipped, merged.failures, merged=True)
 
 
+def _names_a_domain_first(text: str, domains: list[str]) -> bool:
+    return any(re.match(re.escape(domain) + r"(?![\w-]|\.\w)", text, re.IGNORECASE) for domain in domains)
+
+
+def _sentence(text: str) -> str:
+    return text if text.endswith((".", "!", "?")) else text + "."
+
+
 def file_note(command: Command, domains: list[str], state: TriageState | None, number: int, pr: int | None) -> str:
     reported = bool(state and state.domain in domains)
-    reason = command.message.split("\n\n")[0].strip() if command.message else ""
+    owner_text = command.message.split("\n\n")[0].strip() if command.message else ""
+    reason = owner_text
     if not reason:
         reason = state.site if reported and state and state.site and state.site_observation_bound else "found while triaging this issue"
-    evidence = state.evidence if reported and state and state.evidence else ""
+    owner_allow_note = bool(owner_text) and command.action == "allow"
+    evidence = state.evidence if reported and state and state.evidence and not owner_allow_note else ""
+    lead = reason if _names_a_domain_first(reason, domains) else f"{', '.join(domains)}: {reason}"
     source = f"(#{number}, PR #{pr})" if pr else f"(#{number})"
-    parts = [f"{', '.join(domains)}: {reason}".rstrip(": "), evidence, source]
-    return " ".join(part.rstrip(".") + "." if part != source else part for part in parts if part)
+    return " ".join([_sentence(part) for part in (lead, evidence[:1].upper() + evidence[1:]) if part] + [source])
 
 
 def change_once(ops: RepoOps, issue: dict, command: Command, domains: list[str], state: TriageState | None, category: str | None, service: str) -> Merged:

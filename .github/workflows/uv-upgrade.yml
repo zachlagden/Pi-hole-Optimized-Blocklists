@@ -119,7 +119,7 @@ jobs:
             cat changes.txt
             echo '```'
             echo
-            echo "The offline tests and the list checks passed with this lockfile in [the upgrade run]($RUN_URL). A pull request opened by a workflow starts no checks of its own, so that run is the test evidence."
+            echo "The offline tests and the list checks passed with this lockfile in [the upgrade run]($RUN_URL). The checks on this pull request wait for approval, because a workflow opened it: choose **Approve workflows to run** to run them here. Merging without approval rests on the upgrade run, and the waiting **PR checks** run then shows as failed with no jobs."
           } > body.md
           number=$(gh api "$api/pulls?state=open&head=$GITHUB_REPOSITORY_OWNER:$BRANCH" --jq '.[0].number // empty')
           if [ -n "$number" ]; then
