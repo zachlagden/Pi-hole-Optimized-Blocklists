@@ -15,6 +15,7 @@ from triage.domains import is_valid_domain
 from triage.state import TriageState
 from triage.labels import IMPACT_LABELS, IMPACT_RUBRIC, TYPE_LABELS
 from triage.policy import FP_PRONE_SOURCES, MIN_REPUTABLE_VT_HITS, THREAT_INTEL_SOURCES
+from triage.listing import listing_status
 from triage.observations import Observation, collect, model_text
 from triage.publication_safety import (
     QUESTION_TEXT, deterministic_reporter_reply, fixed_questions, public_text, safe_data, trim_sentences,
@@ -146,7 +147,10 @@ joins the lists at the next build. Choose already_handled whenever listing.statu
 these, and cite listing.status as support. It is not a refusal: the reporter has what they asked
 for. One state looks similar and is not handled: listing.status can say the host is blocked but is
 not in the list for the requested category, so people who use only that list are not covered. That
-request is still open, so judge it as a block request for its category.
+request is still open, so judge it as a block request for its category. The last line of the
+user message says whether the bot's own listing check counts the request as already handled.
+Choose already_handled only when it does. When it does not, the other four recommendations are
+all still open.
 decline: the request is against the project's rules. That covers a scope.restriction observation
 (a host that serves unrelated users) and a block request for something the category does not cover.
 needs_info: the evidence does not settle it either way. Choose the questions that would.
@@ -437,6 +441,10 @@ def _previous_text(previous: TriageState | None) -> str:
     return f"<previous_review>\n{safe_data(summary)}\n</previous_review>\n\n"
 
 
+HANDLED_LINE = {
+    True: " The bot's listing check counts this request as already handled.",
+    False: " The bot's listing check does not count this request as already handled.",
+}
 REQUEST_LINE = {
     "block": "a request to block {domain} in the {category} category",
     "allow": "a false-positive report asking to allow {domain}",
@@ -482,7 +490,9 @@ def _user_content(
         f"{_thread_text(evidence)}"
     )
     described = REQUEST_LINE[request.kind].format(domain=evidence.domain, category=request.category or "malicious")
-    task = f"Issue #{request.number} is {described}. Review it for the maintainer from the evidence above."
+    status = listing_status(evidence)
+    handled = HANDLED_LINE[status.handled] if status is not None else ""
+    task = f"Issue #{request.number} is {described}.{handled} Review it for the maintainer from the evidence above."
     content: list[TextBlockParam | ImageBlockParam] = []
     for identifier, image in images.items():
         encoded = base64.standard_b64encode(image).decode()
