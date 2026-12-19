@@ -11,9 +11,17 @@ from triage.text import code, safe
 from triage.wayback import describe as describe_archive
 
 MAX_QUOTED = 3
-SCANNERS_WITH_LOOKUP = "Scanner pages, not fetched because the bot's own VirusTotal lookup is the scanner evidence in this report"
-SCANNERS_WITHOUT_LOOKUP = "Scanner pages, which the bot does not fetch. This run has no VirusTotal lookup of its own"
 EXCERPT = 300
+SCANNERS = {
+    True: ("Scanner page, not fetched because the bot's own VirusTotal lookup is the scanner evidence in this report",
+           "Scanner pages, not fetched because the bot's own VirusTotal lookup is the scanner evidence in this report"),
+    False: ("Scanner page, which the bot does not fetch. This run has no VirusTotal lookup of its own",
+            "Scanner pages, which the bot does not fetch. This run has no VirusTotal lookup of its own"),
+}
+LIST_DOWNLOADS = (
+    "List download, not fetched because the published-list check in this report covers it",
+    "List downloads, not fetched because the published-list check in this report covers them",
+)
 
 
 def repo_lines(evidence: Evidence) -> list[str]:
@@ -201,17 +209,18 @@ def _finding(material: Material) -> str:
     return f"excerpt: {excerpt}" if excerpt else "read"
 
 
-def _grouped(materials: list[Material], kind: str, lead: str) -> list[str]:
+def _grouped(materials: list[Material], kind: str, leads: tuple[str, str]) -> list[str]:
     urls = [code(material.url, 240) for material in materials if material.kind == kind]
-    return [f"{lead}: {', '.join(urls)}"] if urls else []
+    if not urls:
+        return []
+    one, several = leads
+    return [f"{one if len(urls) == 1 else several}: {', '.join(urls)}"]
 
 
 def material_lines(evidence: Evidence) -> list[str]:
     shown = [material for material in evidence.materials if is_shown(material, evidence.domain)]
     single = [material for material in shown if material.kind not in {"scanner", "list download"}]
     lines = [f"{code(material.url, 240)} ({_where(material)}): {_finding(material)}" for material in single]
-    looked_up = any(not vt.error for vt in evidence.virustotal)
-    scanners = SCANNERS_WITH_LOOKUP if looked_up else SCANNERS_WITHOUT_LOOKUP
-    lines += _grouped(shown, "scanner", scanners)
-    lines += _grouped(shown, "list download", "List downloads, not fetched because the published-list check in this report covers them")
+    lines += _grouped(shown, "scanner", SCANNERS[any(not vt.error for vt in evidence.virustotal)])
+    lines += _grouped(shown, "list download", LIST_DOWNLOADS)
     return lines

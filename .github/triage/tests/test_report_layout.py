@@ -174,12 +174,28 @@ def test_scanner_line_only_cites_a_virustotal_lookup_the_report_has() -> None:
     item = allowed_but_published()
     item.materials = [Material("scanner", "https://scan.example/result/shop.example", "comment #9", outcome="not fetched")]
     without = render.comment_markdown(item, [], None, None, [])
-    assert "- Scanner pages, which the bot does not fetch. This run has no VirusTotal lookup of its own: `https://scan.example/result/shop.example`" in without
+    assert "- Scanner page, which the bot does not fetch. This run has no VirusTotal lookup of its own: `https://scan.example/result/shop.example`" in without
     assert "is the scanner evidence in this report" not in without
     item.virustotal = [VirusTotal("shop.example", True, total=92, last_analysis=date(2031, 4, 10))]
-    assert "not fetched because the bot's own VirusTotal lookup is the scanner evidence in this report: `https://scan.example/" in render.comment_markdown(item, [], None, None, [])
+    assert "- Scanner page, not fetched because the bot's own VirusTotal lookup is the scanner evidence in this report: `https://scan.example/" in render.comment_markdown(item, [], None, None, [])
     item.virustotal = [VirusTotal("shop.example", False, error="HTTP 500")]
     assert "This run has no VirusTotal lookup of its own" in render.comment_markdown(item, [], None, None, [])
+
+
+def test_grouped_lines_agree_in_number_with_what_they_list() -> None:
+    item = allowed_but_published()
+    item.virustotal = [VirusTotal("shop.example", True, total=92, last_analysis=date(2031, 4, 10))]
+    item.materials = [
+        Material("scanner", "https://scan.example/one", "comment #9", outcome="not fetched"),
+        Material("scanner", "https://scan.example/two", "comment #9", outcome="not fetched"),
+        Material("list download", "https://lists.example/all.txt", "issue body", outcome="not fetched"),
+    ]
+    report = render.comment_markdown(item, [], None, None, [])
+    assert "- Scanner pages, not fetched because the bot's own VirusTotal lookup is the scanner evidence in this report: `https://scan.example/one`, `https://scan.example/two`" in report
+    assert "- List download, not fetched because the published-list check in this report covers it: `https://lists.example/all.txt`" in report
+    item.materials.append(Material("list download", "https://lists.example/nsfw.txt", "issue body", outcome="not fetched"))
+    assert "- List downloads, not fetched because the published-list check in this report covers them: `https://lists.example/all.txt`, `https://lists.example/nsfw.txt`" in render.comment_markdown(item, [], None, None, [])
+    assert "<summary>Referenced materials (4 links)</summary>" in render.comment_markdown(item, [], None, None, [])
 
 
 def test_history_and_labels_are_collapsed_and_a_single_run_shows_no_history() -> None:
