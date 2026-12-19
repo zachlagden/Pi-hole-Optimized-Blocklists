@@ -323,4 +323,4 @@ def test_the_prompt_tells_the_model_the_three_bases_exist() -> None:
     section = ai_review.SYSTEM_PROMPT.split("<how_your_answer_is_used>")[1].split("</how_your_answer_is_used>")[0]
     for identifier in (basis.LONE_FEED, basis.REREGISTERED, basis.ENDPOINT):
         assert identifier in section
-    assert "medium\nconfidence at most" in section
+    assert "medium confidence at most" in section

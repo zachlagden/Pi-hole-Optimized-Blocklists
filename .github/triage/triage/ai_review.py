@@ -76,26 +76,25 @@ recommendation. If they cannot, it publishes "needs info" at low confidence inst
 that fits:
 - block: a feed observation for a threat-intelligence feed, a VirusTotal observation with at least
   {MIN_REPUTABLE_VT_HITS} reputable engines, or a screenshot for which you give a visual finding
-  other than ordinary_site. An advertising or tracking request has one more: when the observations
-  include {basis.ENDPOINT}, the bot's own measurements of the reviewed host (cname.chain, dns, a
-  probe or browser) carry a block whose suggested entry names that host.
+  other than ordinary_site.
 - allow: a screenshot of the site for which you give the visual finding ordinary_site, or a
-  repo.allow observation. A false positive with neither has two more. {basis.LONE_FEED} is there
-  when one false-positive-prone feed alone lists the host and no reputable engine flags it.
-  {basis.REREGISTERED} is there when one feed lists a domain that was registered again after a gap
-  in its archive history and no reputable engine flags it. When the observations include either
-  one, an allow is published.
+  repo.allow observation.
 - already_handled: listing.status, repo.block or repo.allow.
 - decline: scope.restriction, when the observations include it.
 Every supporting observation must be a bot measurement or an image. A reporter claim or a piece of
 website text among them makes the bot discard the recommendation, because nobody checked those.
-The bot adds a basis observation itself, after its own checks, and one says only that an answer
-can be published. It is no evidence for the answer, so decide from the rest of the evidence as if
-it were not there. An answer that only a basis observation carries is published at medium
-confidence at most, and the report says in the bot's words what it rests on.
 When the right recommendation has no support of this kind in the evidence, give it anyway with the
 bot measurements that come closest. The run log keeps your answer for the maintainer even when the
 public report falls back to "needs info".
+
+The bot also runs three checks of its own and, when one passes, adds an observation whose id starts
+with "basis.". Its fact says what the bot checked. If the observations include {basis.LONE_FEED} or
+{basis.REREGISTERED}, an allow can be published without the support listed above. If they include
+{basis.ENDPOINT}, a block can be published on the bot's measurements of the reviewed host
+(cname.chain, dns, a probe or browser) when you cite them and the suggested entry names that host.
+An answer published this way gets medium confidence at most. A basis observation is not evidence
+and not a reason. It never makes a recommendation right, and when it is absent nothing above
+changes. Keep citing a screenshot and its visual finding whenever one supports your answer.
 </how_your_answer_is_used>
 
 <request_types>

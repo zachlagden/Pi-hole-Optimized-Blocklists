@@ -11,7 +11,7 @@ A developer tool that scores the bot's seven prompts against closed issues whose
 | `titles` | Every issue in the repository, with its first title | The title the maintainer set by hand |
 | `useful`, `audience`, `extraction`, `fp_review` | Fictional cases in `small_sets.json` | Written with the cases |
 
-Each review case scores two answers. `raw` is the recommendation the model returned. `published` is what `ai_review.for_publication` lets through, which is what a reporter would read. A recommendation is `exact` when it matches the maintainer's decision, `acceptable` when the case lists it as a reasonable first answer (for example asking for more on a request the maintainer also queried), and `wrong` otherwise. The summary also counts refusals, failed calls, suggested entries that match the maintainer's host and scope, confidence against correctness, tokens and cost.
+Each review case scores two answers. `raw` is the recommendation the model returned. `published` is what `ai_review.for_publication` lets through, which is what a reporter would read. Each row also records the observations the model cited as support (`raw_supporting`) and, when one of the bot's own checks in `triage/basis.py` carried the published answer, its sentence (`basis`). A recommendation is `exact` when it matches the maintainer's decision, `acceptable` when the case lists it as a reasonable first answer (for example asking for more on a request the maintainer also queried), and `wrong` otherwise. The summary also counts refusals, failed calls, suggested entries that match the maintainer's host and scope, confidence against correctness, tokens and cost.
 
 ## Frozen evidence
 
@@ -70,3 +70,18 @@ A run that names only some sets merges into an existing `results/<name>.json`.
 The review stays at `medium` because `low` answered "needs info" on the ad-serving host in #35 in two runs of four, where `medium` and `high` said block every time. The other calls score the same at `low` and `medium`: classification 71 of 71, titles 54 or 55 of 71, usefulness 12 of 12, audience 9 of 9, extraction 6 of 6 and the weekly review 8 of 8 in three runs.
 
 The eight published answers still marked wrong are all cases where the model gave the maintainer's answer and `for_publication` replaced it with "needs info": five false positives with no usable screenshot of the site (#236, #239, #238, #167, #59) and three advertising or tracking requests (#35, #36, #38), which no observation can support as a block.
+
+## After the publication bases
+
+`for_publication` now lets three checks the bot runs itself (`triage/basis.py`) carry an answer at medium confidence at most: a lone false-positive-prone feed, a re-registered domain, and the bot's measurements of the host on an advertising or tracking block request. `results/publication-bases.json` holds one review run with them. The table compares it with `rewrite-final.json`, on the same snapshots.
+
+| | Before | After (3 runs, identical) |
+|---|---|---|
+| Model's own recommendation: exact, acceptable, wrong | 20, 6, 1 | 20, 6, 1 |
+| Published recommendation: exact, acceptable, wrong | 11, 8, 8 | 18, 7, 2 |
+| Published at high, medium and low confidence | 2, 7, 18 | 2, 14, 11 |
+| Refusals and failed calls | 0 | 0 |
+
+Seven published answers changed, all to the maintainer's decision: allow on #236 and #239 (lone feed) and #238 (re-registered), and block on #35, #36, #38 and #179 (host measurements). The two still marked wrong are false positives where the model said allow and no check passes: #167 is listed by `hagezi_windows`, which is not in `policy.FP_PRONE_SOURCES`, and #59 was filed before the bot existed, so its snapshot has no VirusTotal record and its feed is not in that set either.
+
+The wording of the prompt paragraph that tells the model about these checks changes its answers. A version that described each check's conditions made the model stop citing the screenshot on #52, which the published answer needs, and one that listed the checks beside the other supports turned #112 from block to "needs info" in half the runs. The paragraph now names only the observation ids, and eight repeats each of #52, #112, #35 and #179 gave the same answer every time. Repeat those four before changing it.
