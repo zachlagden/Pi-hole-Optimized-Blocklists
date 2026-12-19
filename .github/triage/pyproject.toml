@@ -4,6 +4,7 @@ version = "0.2.0"
 description = "Evidence bot for block and false-positive issues"
 requires-python = ">=3.12"
 dependencies = [
+    "anthropic>=2.23.0",
     "charset-normalizer>=3.5.1",
     "httpx>=0.28",
     "pillow>=12.0",

@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import httpx
+import httpx2
 import playwright.sync_api
 import pytest
 import requests
@@ -195,6 +196,7 @@ def test_suffix_extractor_uses_the_bundled_snapshot() -> None:
 def test_unexpected_external_calls_fail_instead_of_becoming_empty_evidence() -> None:
     calls = [
         lambda: httpx.get("https://example.com"),
+        lambda: httpx2.get("https://example.com"),
         lambda: requests.get("https://example.com"),
         lambda: socket.getaddrinfo("example.com", 443),
         playwright.sync_api.sync_playwright,

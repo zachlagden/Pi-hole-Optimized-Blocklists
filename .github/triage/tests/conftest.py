@@ -2,6 +2,7 @@ import socket
 from typing import NoReturn
 
 import httpx
+import httpx2
 import playwright.async_api
 import playwright.sync_api
 import pytest
@@ -39,6 +40,8 @@ def offline_dependencies(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(domains, "_public_extractor", bundled_public_extractor)
     monkeypatch.setattr(httpx.HTTPTransport, "handle_request", deny_external_call)
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", deny_external_call)
+    monkeypatch.setattr(httpx2.HTTPTransport, "handle_request", deny_external_call)
+    monkeypatch.setattr(httpx2.AsyncHTTPTransport, "handle_async_request", deny_external_call)
     monkeypatch.setattr(requests.Session, "request", deny_external_call)
     for name in ("getaddrinfo", "gethostbyname", "gethostbyname_ex", "gethostbyaddr", "create_connection"):
         monkeypatch.setattr(socket, name, deny_external_call)
