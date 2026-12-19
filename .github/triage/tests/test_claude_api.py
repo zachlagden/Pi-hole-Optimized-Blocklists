@@ -441,7 +441,7 @@ def test_dry_run_asks_for_a_read_only_github_client(monkeypatch: pytest.MonkeyPa
 
     monkeypatch.setattr(cli.GitHub, "from_env", from_env)
     monkeypatch.setattr(cli, "classify_issue", lambda *args: (None, cli.LabelPlan()))
-    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    options.no_ai = True
     assert cli.run_issue(options) == 0 and asked == [True]
 
 
