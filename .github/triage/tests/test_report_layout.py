@@ -100,6 +100,34 @@ def test_listing_summary_is_not_repeated_as_an_ai_reason() -> None:
     assert f"- {ai_review.NO_REASON}" in none
 
 
+def test_a_tranco_lookup_that_gave_no_ranks_reads_as_not_checked() -> None:
+    item = allowed_but_published()
+    assert "- Tranco rank: not in the top 1M" in render.comment_markdown(item, [], None, None, [])
+    item.tranco_checked = False
+    report = render.comment_markdown(item, [], None, None, [])
+    assert "- Tranco rank: not checked\n" in report and "top 1M" not in report
+    rank = next(observation for observation in observations.collect(item, date(2031, 4, 11)) if observation.id == "rank")
+    assert "unknown, not low" in rank.fact and "top 1M" not in rank.fact
+    assert rank.public_fact() == "Tranco rank: not checked."
+    assert not any("Tranco" in signal.text for signal in signal_module.collect(item, date(2031, 4, 11)))
+
+
+def test_gather_records_whether_the_tranco_lookup_gave_ranks(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(path: object) -> dict[str, int]:
+        raise OSError("fictional outage")
+
+    monkeypatch.setattr(cli.wayback, "history", lambda domain: None)
+    monkeypatch.setattr(cli.reputation, "registration", lambda domain: None)
+    monkeypatch.setattr(cli.reputation, "tranco_ranks", fail)
+    failed = allowed_but_published()
+    cli.gather_reputation(failed, None)
+    assert not failed.tranco_checked and failed.failures == ["Tranco: OSError: fictional outage"]
+    monkeypatch.setattr(cli.reputation, "tranco_ranks", lambda path: {"shop.example": 4197})
+    ranked = allowed_but_published()
+    cli.gather_reputation(ranked, None)
+    assert ranked.tranco_checked and ranked.tranco_rank == 4197 and not ranked.failures
+
+
 def test_block_request_names_the_host_and_category_and_keeps_the_corroboration_line() -> None:
     item = allowed_but_published("block")
     report = render.comment_markdown(item, [], (False, "no automated multi-engine or threat-intel corroboration"), None, [])

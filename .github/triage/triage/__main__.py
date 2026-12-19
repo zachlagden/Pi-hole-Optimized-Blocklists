@@ -69,6 +69,7 @@ def gather_reputation(evidence: Evidence, vt_key: str | None) -> None:
         evidence.registration = attempt(evidence, "RDAP", lambda: reputation.registration(evidence.apex), None)
         evidence.archive = attempt(evidence, "Wayback Machine", lambda: wayback.history(evidence.apex), None)
     ranks: dict[str, int] = attempt(evidence, "Tranco", lambda: reputation.tranco_ranks(CACHE_DIR / "tranco"), {})
+    evidence.tranco_checked = bool(ranks)
     evidence.tranco_rank = ranks.get(evidence.domain)
     evidence.apex_tranco_rank = ranks.get(evidence.apex)
     if evidence.request.kind == "block" and ranks:
