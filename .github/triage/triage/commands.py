@@ -112,10 +112,7 @@ def whitelist_conflicts(text: str, domain: str, exact: bool) -> bool:
     if whitelist_matches_text(text, "x." + domain):
         return True
     for raw in text.splitlines():
-        line = raw.split("#", 1)[0].strip()
-        if line.startswith("/^") and line.endswith("$/"):
-            line = line[2:-2].replace(r"\.", ".")
-        base = clean_domain(line)
+        base = clean_domain(exact_regex_host(raw.split("#", 1)[0].strip()))
         if base and base.endswith("." + domain):
             return True
     return False
@@ -202,6 +199,12 @@ def allow_entry(domain: str, scope: str) -> str:
     if scope == "subdomains":
         return f"*.{domain}"
     return domain
+
+
+def exact_regex_host(entry: str) -> str:
+    if entry.startswith("/^") and entry.endswith("$/"):
+        return entry[2:-2].replace(r"\.", ".")
+    return entry
 
 
 def allow_entries_for(domains: list[str], scope: str) -> list[str]:

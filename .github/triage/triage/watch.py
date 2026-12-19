@@ -1,10 +1,9 @@
 import re
 import time
-from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
-from triage.commands import SECTION_RULE
+from triage.commands import SECTION_RULE, exact_regex_host
 from triage.domains import clean_domain
 from triage.github_api import GitHub
 from triage.issue_form import from_issue
@@ -102,27 +101,30 @@ def reported_false_positives(repo_root: Path) -> dict[str, str]:
         if line.startswith("#"):
             report = (ISSUE_RE.findall(line) or [report])[-1]
             continue
-        text = line.split("#", 1)[0].strip()
+        text = exact_regex_host(line.split("#", 1)[0].strip())
         if "*" not in text and not text.startswith("/") and (domain := clean_domain(text)):
             found[domain] = f"#{report}" if report else domain
     return found
 
 
+def reports_per_feed(reports: dict[str, str], listed: dict[str, set[str]]) -> list[tuple[str, int]]:
+    counts = [(name, len({reports[domain] for domain in domains})) for name, domains in listed.items()]
+    return sorted(((name, count) for name, count in counts if count), key=lambda item: -item[1])
+
+
 def scorecard(repo_root: Path) -> Finding:
     reports = reported_false_positives(repo_root)
-    per_source: dict[str, set[str]] = defaultdict(set)
-    domains_by_source: dict[str, set[str]] = defaultdict(set)
-    for result in scan_sources(load_sources(repo_root), set(reports)):
-        for entry in result.entries:
-            per_source[result.source.name].add(reports[entry.domain])
-            domains_by_source[result.source.name].add(entry.domain)
-    ranked = sorted(per_source.items(), key=lambda item: -len(item[1]))
-    alerts = [name for name, hits in ranked if len(hits) >= SCORECARD_ALERT]
+    listed = {
+        result.source.name: {entry.domain for entry in result.entries}
+        for result in scan_sources(load_sources(repo_root), set(reports))
+    }
+    ranked = reports_per_feed(reports, listed)
+    alerts = [name for name, count in ranked if count >= SCORECARD_ALERT]
     total = len(set(reports.values()))
     lines = [f"Of {total} whitelisted false-positive reports, these feeds still list domains from some:"]
     lines += [
-        f"- {name}: {len(hits)} report{'s' if len(hits) != 1 else ''} ({', '.join(sorted(domains_by_source[name])[:6])})"
-        for name, hits in ranked
+        f"- {name}: {count} report{'s' if count != 1 else ''} ({', '.join(sorted(listed[name])[:6])})"
+        for name, count in ranked
     ] or ["- none"]
     if alerts:
         lines.append(f"**{', '.join(alerts)} reached {SCORECARD_ALERT}+ separate false-positive reports. Consider reviewing or removing.**")
