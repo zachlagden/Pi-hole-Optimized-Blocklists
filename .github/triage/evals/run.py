@@ -54,7 +54,7 @@ def install(efforts: dict[str, str]) -> None:
         return _Client(real_client(api_key, timeout))
 
     def call_json(label: str, system: str, content: Any, schema: dict[str, object], api_key: str, effort: Any, max_tokens: int, **kwargs: Any) -> dict[str, Any]:
-        used = efforts.get(label, efforts.get("small", effort) if label != "review" else effort)
+        used: Any = efforts.get(label, efforts.get("small", effort) if label != "review" else effort)
         calls.last = {}
         record: dict[str, Any] = {"label": label, "effort": used}
         try:
@@ -76,7 +76,9 @@ def install(efforts: dict[str, str]) -> None:
             for item in real_collect(*args, **kwargs)
         ]
 
-    ai_review._client, ai_review._call_json, ai_review.collect = client, call_json, collect
+    setattr(ai_review, "_client", client)
+    setattr(ai_review, "_call_json", call_json)
+    setattr(ai_review, "collect", collect)
 
 
 def last_call() -> dict[str, Any]:
@@ -297,7 +299,12 @@ def run(name: str, review_effort: str, small_effort: str | None, only: set[str],
     cases = json.loads((HERE / "cases.json").read_text())
     small = json.loads((HERE / "small_sets.json").read_text())
     numbers = all_issue_numbers()
-    output: dict[str, Any] = {"run": name, "model": ai_review.MODEL, "efforts": efforts, "summary": {}, "rows": {}}
+    target = RESULTS / f"{name}.json"
+    earlier = json.loads(target.read_text()) if target.exists() and only != set(SETS) else {}
+    output: dict[str, Any] = {
+        "run": name, "model": ai_review.MODEL, "efforts": efforts,
+        "summary": earlier.get("summary", {}), "rows": earlier.get("rows", {}),
+    }
     if "review" in only:
         chosen = [case for case in cases["review"] if not issues or case["issue"] in issues]
         rows = pool(review_case, chosen, api_key, workers)
@@ -325,9 +332,16 @@ def run(name: str, review_effort: str, small_effort: str | None, only: set[str],
     by_label: dict[str, list[dict[str, Any]]] = {}
     for record in all_calls:
         by_label.setdefault(record["label"], []).append(record)
-    output["cost"] = {label: cost(records) for label, records in sorted(by_label.items())} | {"total": cost(all_calls)}
+    output["cost"] = earlier.get("cost", {}) | {label: cost(records) for label, records in sorted(by_label.items())}
+    output["cost"]["total"] = cost(all_calls)
+    if earlier:
+        output["cost"]["total"] = {
+            key: round(sum(value[key] for label, value in output["cost"].items() if label != "total"), 5)
+            for key in ("calls", "input_tokens", "output_tokens", "usd")
+        }
     RESULTS.mkdir(exist_ok=True)
-    (RESULTS / f"{name}.json").write_text(json.dumps(output, indent=1) + "\n")
-    total = record_spend(name, output["cost"]["total"])
+    target.write_text(json.dumps(output, indent=1) + "\n")
+    spend = cost(all_calls)
+    total = record_spend(name, spend)
     print(json.dumps({"summary": output["summary"], "cost": output["cost"], "spent_so_far_usd": round(total, 4)}, indent=1))
     return 0

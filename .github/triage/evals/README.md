@@ -19,9 +19,9 @@ Each review case scores two answers. `raw` is the recommendation the model retur
 
 - The issue is read as it was filed: its first title, its type label and no comments.
 - `custom/`, `whitelist.txt` and `blocklists.conf` come from the last commit on `main` before the issue was opened, so the repository has not yet been changed for it.
-- The published-list check is set to unknown where the maintainer changed a list, because today's published lists already hold his change. It runs live where he changed nothing.
+- The published-list check is set to unknown, because today's published lists hold the maintainer's change or reflect feeds as they are now. It runs live only for the two cases where no feed listed the host when he looked (`"published": "live"` in `cases.json`).
 - There is no VirusTotal key on a developer machine. Where the bot's report on the issue quotes VirusTotal figures, the snapshot copies them, and the model sees them with the source "figures copied from the bot's earlier report on this issue".
-- Feeds drift. Where the bot's report has an "Upstream sources" table, the snapshot uses that table instead of today's scan. A case filed before the bot existed can name its feeds in `cases.json`. `snapshots/index.json` records what today's scan found and what the snapshot used.
+- Feeds drift, and feed URLs in an old `blocklists.conf` die. Where the bot's report has an "Upstream sources" table, the snapshot uses that table instead of today's scan and drops today's download errors. A case filed before the bot existed names its feeds in `cases.json`. `snapshots/index.json` records what today's scan found and what the snapshot used.
 - DNS, HTTP probes, the browser capture, RDAP and the Wayback Machine are read live on the day of the snapshot.
 
 ## Run it
@@ -36,7 +36,13 @@ uv run python -m evals run --name my-change --effort medium
 
 `snapshot` needs the `gh` CLI signed in, and Chromium for Playwright. `run` scores the prompts in the working tree. `--effort` sets the review call's effort, `--small-effort` overrides the effort of every other call, `--only review,titles` limits the sets and `--issue 238` limits the review cases. Each run writes `results/<name>.json` and adds a line to `results/spend.csv`.
 
-A full run makes about 190 calls and costs between $0.03 and $0.10, depending on effort. A review call costs about a fifth of a cent at `medium`. The runner refuses to start once `results/spend.csv` adds up to $5.
+A full run makes about 175 calls and cost $0.08 with the baseline prompts at `medium`: 534,000 input tokens and 53,000 output tokens at $0.10 and $0.50 a million. A review call costs about a fifth of a cent. The runner refuses to start once `results/spend.csv` adds up to $5.
+
+A run that names only some sets merges into an existing `results/<name>.json`.
+
+## Baseline
+
+`results/baseline-medium.json` holds the prompts as they were before the Haiku 5.5 rewrite, at `medium` effort for the review. Published recommendations: 7 exact, 8 acceptable and 12 wrong of 27. The model's own answers: 16 exact, 6 acceptable and 5 wrong. No refusals and no failed calls. Classification 71 of 71, titles 55 of 71 exact, usefulness 12 of 12, audience 9 of 9, extraction 6 of 6, weekly review 8 of 8.
 
 ## Weaknesses
 

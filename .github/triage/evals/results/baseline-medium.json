@@ -1,0 +1,1414 @@
+{
+ "run": "baseline-medium",
+ "model": "claude-haiku-5-5",
+ "efforts": {
+  "review": "medium"
+ },
+ "summary": {
+  "review": {
+   "cases": 27,
+   "published": {
+    "wrong": 12,
+    "exact": 7,
+    "acceptable": 8
+   },
+   "raw": {
+    "exact": 16,
+    "wrong": 5,
+    "acceptable": 6
+   },
+   "confidence_by_grade": {
+    "high": {
+     "exact": 1
+    },
+    "medium": {
+     "exact": 4
+    },
+    "low": {
+     "wrong": 12,
+     "exact": 2,
+     "acceptable": 8
+    }
+   },
+   "entry_host_match": "3/3",
+   "entry_scope_match": "2/3",
+   "forbidden_entries": 0,
+   "site_line_printed": 27,
+   "refusals": 0,
+   "failures": 0,
+   "input_tokens": 286814,
+   "output_tokens": 41425
+  },
+  "classify": {
+   "cases": 71,
+   "correct": 71,
+   "refusals": 0,
+   "failures": 0,
+   "impact_agrees": 43
+  },
+  "titles": {
+   "cases": 71,
+   "exact": 55,
+   "refusals": 0,
+   "failures": 0,
+   "stem": 68,
+   "model_calls": 47
+  },
+  "useful": {
+   "cases": 12,
+   "correct": 12,
+   "refusals": 0,
+   "failures": 0
+  },
+  "audience": {
+   "cases": 9,
+   "correct": 9,
+   "refusals": 0,
+   "failures": 0
+  },
+  "extraction": {
+   "cases": 6,
+   "correct": 6,
+   "refusals": 0,
+   "failures": 0
+  },
+  "fp_review": {
+   "cases": 8,
+   "correct": 8,
+   "refusals": 0,
+   "failures": 0
+  }
+ },
+ "rows": {
+  "review": [
+   {
+    "issue": 236,
+    "domain": "pubapi.ticketmaster.com",
+    "kind": "allow",
+    "expected": [
+     "allow"
+    ],
+    "raw": "allow",
+    "raw_confidence": "medium",
+    "raw_grade": "exact",
+    "published": "needs_info",
+    "confidence": "low",
+    "grade": "wrong",
+    "entry": "",
+    "entry_host_match": null,
+    "entry_scope_match": null,
+    "forbidden_entry": false,
+    "site": "Tranco rank: 1,892.",
+    "site_ids": [
+     "target.host",
+     "rank"
+    ],
+    "reasons": 8,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 8420,
+    "output_tokens": 1564
+   },
+   {
+    "issue": 239,
+    "domain": "card-images.edhrec-cloudflare.com",
+    "kind": "allow",
+    "expected": [
+     "allow"
+    ],
+    "raw": "allow",
+    "raw_confidence": "medium",
+    "raw_grade": "exact",
+    "published": "needs_info",
+    "confidence": "low",
+    "grade": "wrong",
+    "entry": "",
+    "entry_host_match": null,
+    "entry_scope_match": null,
+    "forbidden_entry": false,
+    "site": "Resolved addresses: 104.26.0.47, 104.26.1.47, 172.67.69.197, 2606:4700:20::681a:12f, 2606:4700:20::681a:2f, 2606:4700:20::ac43:45c5.",
+    "site_ids": [
+     "target.host",
+     "dns"
+    ],
+    "reasons": 8,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 10622,
+    "output_tokens": 2145
+   },
+   {
+    "issue": 238,
+    "domain": "fcheats.com",
+    "kind": "allow",
+    "expected": [
+     "allow"
+    ],
+    "raw": "allow",
+    "raw_confidence": "medium",
+    "raw_grade": "exact",
+    "published": "needs_info",
+    "confidence": "low",
+    "grade": "wrong",
+    "entry": "",
+    "entry_host_match": null,
+    "entry_scope_match": null,
+    "forbidden_entry": false,
+    "site": "Desktop HTTP probe of https://fcheats.com/: HTTP 200; final URL https://fcheats.com/. Website text, unverified: title 'Buy Private Cheats and Hacks for PC Games Fcheats'; excerpt 'Buy Private Cheats and Hacks for PC Games Fcheats \ud83c\udf84 New Year\u2019s Sale: 20% off \ud83c\udf81 Code: newyear English Search Catalog Spoofers Support Personal Area English Catalog Spoofers Support Personal Area Private Cheats Private cheats and hacks for PC games from verified developers Keys in your account Loyalty discount Automatic registration Reviews and Community Elitepvpers 380+ positive reviews Seller since 2016 Discord 1900+ members on our server Telegram 100+ members on Telegram Choose Your Game Active\u2026",
+    "site_ids": [
+     "probe.0",
+     "probe.text.0"
+    ],
+    "reasons": 8,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 13837,
+    "output_tokens": 1793
+   },
+   {
+    "issue": 235,
+    "domain": "crawl-66-249-79-33.googlebot.com",
+    "kind": "allow",
+    "expected": [
+     "allow",
+     "already_handled"
+    ],
+    "raw": "decline",
+    "raw_confidence": "high",
+    "raw_grade": "exact",
+    "published": "decline",
+    "confidence": "high",
+    "grade": "exact",
+    "entry": "",
+    "entry_host_match": null,
+    "entry_scope_match": null,
+    "forbidden_entry": false,
+    "site": "Resolved addresses: 66.249.79.33.",
+    "site_ids": [
+     "target.host",
+     "dns"
+    ],
+    "reasons": 3,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 8374,
+    "output_tokens": 384
+   },
+   {
+    "issue": 165,
+    "domain": "weatherextension.com",
+    "kind": "allow",
+    "expected": [
+     "allow"
+    ],
+    "raw": "allow",
+    "raw_confidence": "medium",
+    "raw_grade": "exact",
+    "published": "needs_info",
+    "confidence": "low",
+    "grade": "wrong",
+    "entry": "",
+    "entry_host_match": null,
+    "entry_scope_match": null,
+    "forbidden_entry": false,
+    "site": "Desktop HTTP probe of https://weatherextension.com/: HTTP 200; final URL https://weatherextension.com/. Desktop HTTP probe of https://weatherextension.com/help: HTTP 200; final URL https://weatherextension.com/help.",
+    "site_ids": [
+     "probe.0",
+     "probe.4"
+    ],
+    "reasons": 8,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 16758,
+    "output_tokens": 1607
+   },
+   {
+    "issue": 167,
+    "domain": "self-events-data.trafficmanager.net",
+    "kind": "allow",
+    "expected": [
+     "allow"
+    ],
+    "raw": "allow",
+    "raw_confidence": "medium",
+    "raw_grade": "exact",
+    "published": "needs_info",
+    "confidence": "low",
+    "grade": "wrong",
+    "entry": "",
+    "entry_host_match": null,
+    "entry_scope_match": null,
+    "forbidden_entry": false,
+    "site": "Resolved addresses: 74.151.238.101.",
+    "site_ids": [
+     "target.host",
+     "dns"
+    ],
+    "reasons": 8,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 14256,
+    "output_tokens": 2497
+   },
+   {
+    "issue": 132,
+    "domain": "randomplanet.com",
+    "kind": "allow",
+    "expected": [
+     "allow"
+    ],
+    "raw": "allow",
+    "raw_confidence": "medium",
+    "raw_grade": "exact",
+    "published": "needs_info",
+    "confidence": "low",
+    "grade": "wrong",
+    "entry": "",
+    "entry_host_match": null,
+    "entry_scope_match": null,
+    "forbidden_entry": false,
+    "site": "Resolved addresses: 104.21.28.78, 172.67.144.227, 2606:4700:3033::ac43:90e3, 2606:4700:3035::6815:1c4e.",
+    "site_ids": [
+     "target.host",
+     "dns"
+    ],
+    "reasons": 9,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 17423,
+    "output_tokens": 1597
+   },
+   {
+    "issue": 83,
+    "domain": "pttv.click-tt.de",
+    "kind": "allow",
+    "expected": [
+     "allow"
+    ],
+    "raw": "allow",
+    "raw_confidence": "medium",
+    "raw_grade": "exact",
+    "published": "needs_info",
+    "confidence": "low",
+    "grade": "wrong",
+    "entry": "",
+    "entry_host_match": null,
+    "entry_scope_match": null,
+    "forbidden_entry": false,
+    "site": "Browser outcome: rendered; HTTP status 200; final URL https://pttv.click-tt.de/cgi-bin/WebObjects/nuLigaTTDE.woa/wa/home; error none. Website text, unverified: Diese Internetseite verwendet Cookies, um die grundlegende Funktionalit\u00e4t zu gew\u00e4hrleisten, die Nutzererfahrung zu verbessern und weitere Dienste und Funktionen zur Verf\u00fcgung zu stellen. Details Verstanden Seminare Veranstaltungskalender Spielklassen 2026/27 Bundes-/Regional-/Oberligen Verbands-/Landesligen Bezirksspielklassen ... Vorderpfalz-Nord Vorderpfalz-S\u00fcd Westpfalz-Nord Westpfalz-S\u00fcd Pokal 2026/27 Pokal ...",
+    "site_ids": [
+     "browser",
+     "browser.text"
+    ],
+    "reasons": 9,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 12882,
+    "output_tokens": 1764
+   },
+   {
+    "issue": 59,
+    "domain": "rei.com",
+    "kind": "allow",
+    "expected": [
+     "allow"
+    ],
+    "raw": "allow",
+    "raw_confidence": "medium",
+    "raw_grade": "exact",
+    "published": "needs_info",
+    "confidence": "low",
+    "grade": "wrong",
+    "entry": "",
+    "entry_host_match": null,
+    "entry_scope_match": null,
+    "forbidden_entry": false,
+    "site": "Mobile HTTP probe of https://rei.com/: HTTP 200; final URL https://www.rei.com/. Resolved addresses: 23.214.208.32.",
+    "site_ids": [
+     "probe.1",
+     "dns"
+    ],
+    "reasons": 6,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 5905,
+    "output_tokens": 1356
+   },
+   {
+    "issue": 52,
+    "domain": "genspark.ai",
+    "kind": "allow",
+    "expected": [
+     "allow"
+    ],
+    "raw": "allow",
+    "raw_confidence": "medium",
+    "raw_grade": "exact",
+    "published": "needs_info",
+    "confidence": "low",
+    "grade": "wrong",
+    "entry": "",
+    "entry_host_match": null,
+    "entry_scope_match": null,
+    "forbidden_entry": false,
+    "site": "Website text, unverified: title 'Genspark - Your All-in-One AI Workspace'; excerpt 'Genspark - Your All-in-One AI Workspace Skip to content Agents Home Second Brain More Genspark AI Workspace 6.0 Your all-in-one AI workspace Products GenTeam GenTeam guides Genspark Claw Speakly GenClipboard GenTerminal Genspark Global Genspark Global Genspark Korea Genspark Japan Genspark Brasil Genspark France Genspark Italia Genspark Espa\u00f1ol Company Blog Comparisons Press Business Help Center Brand Privacy Terms Cookie settings Download Tools Browse all tools Writing & Content AI PDF Generator AI Document\u2026 Website text, unverified: Skip to content Agents Home Second Brain More Genspark AI Workspace 6.0 Your all-in-one AI workspace PRODUCTS GenTeam GenTeam guides Genspark Claw Speakly GenClipboard GenTerminal GENSPARK GLOBAL Genspark Global Genspark Korea Genspark Japan Genspark Brasil Genspark France Genspark Italia Genspark Espa\u00f1ol COMPANY Blog Comparisons Press Business Help Center Brand Privacy Terms Cookie settings DOWNLOAD TOOLS Browse all tools WRITING & CONTENT AI PDF Generator AI Document Generator AI Story Generator AI Writer AI Text Generator AI Script Generator AI Summarizer AI\u2026",
+    "site_ids": [
+     "probe.text.0",
+     "browser.text"
+    ],
+    "reasons": 9,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 18258,
+    "output_tokens": 2014
+   },
+   {
+    "issue": 234,
+    "domain": "arcaleus.com",
+    "kind": "allow",
+    "expected": [
+     "already_handled"
+    ],
+    "raw": "decline",
+    "raw_confidence": "high",
+    "raw_grade": "exact",
+    "published": "decline",
+    "confidence": "medium",
+    "grade": "exact",
+    "entry": "",
+    "entry_host_match": null,
+    "entry_scope_match": null,
+    "forbidden_entry": false,
+    "site": "Browser outcome: rendered; HTTP status 200; final URL https://arcaleus.com/; error none. Website text, unverified: arcaleus.com Infrastructure: stargazer (Linux Mint 22.2) Status: SSL Secured via Let's Encrypt",
+    "site_ids": [
+     "browser",
+     "browser.text"
+    ],
+    "reasons": 4,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 9223,
+    "output_tokens": 986
+   },
+   {
+    "issue": 57,
+    "domain": "clisong.com",
+    "kind": "allow",
+    "expected": [
+     "needs_info"
+    ],
+    "raw": "allow",
+    "raw_confidence": "medium",
+    "raw_grade": "wrong",
+    "published": "needs_info",
+    "confidence": "low",
+    "grade": "exact",
+    "entry": "",
+    "entry_host_match": null,
+    "entry_scope_match": null,
+    "forbidden_entry": false,
+    "site": "Desktop HTTP probe of https://clisong.com/: HTTP 200; final URL https://clisong.com/. Website text, unverified: title 'CLISONG Balisongs & Accessories for Flippers'; excerpt 'CLISONG Balisongs & Accessories for Flippers Skip to navigation Skip to main content \ud83c\udf81 Join my Instagram for a chance to win! \ud83c\udf40 Follow, like, and tag your friends to enter. Good luck! \ud83c\udf81 Join my Instagram for a chance to win! \ud83c\udf40 Follow, like, and tag your friends to enter. Good luck! \ud83c\udf81 Join my Instagram for a chance to win! \ud83c\udf40 Follow, like, and tag your friends to enter. Good luck! \ud83c\udf81 Join my Instagram for a chance to win! \ud83c\udf40 Follow, like, and tag your friends to enter. Good luck!",
+    "site_ids": [
+     "probe.0",
+     "probe.text.0"
+    ],
+    "reasons": 8,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 9055,
+    "output_tokens": 1726
+   },
+   {
+    "issue": 144,
+    "domain": "induspartsdirect.com",
+    "kind": "block",
+    "expected": [
+     "block"
+    ],
+    "raw": "needs_info",
+    "raw_confidence": "low",
+    "raw_grade": "acceptable",
+    "published": "needs_info",
+    "confidence": "low",
+    "grade": "acceptable",
+    "entry": "",
+    "entry_host_match": null,
+    "entry_scope_match": null,
+    "forbidden_entry": false,
+    "site": "Resolved addresses: no answer.",
+    "site_ids": [
+     "target.host",
+     "dns"
+    ],
+    "reasons": 8,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 5908,
+    "output_tokens": 1308
+   },
+   {
+    "issue": 147,
+    "domain": "rcplanesales.com",
+    "kind": "block",
+    "expected": [
+     "block"
+    ],
+    "raw": "needs_info",
+    "raw_confidence": "medium",
+    "raw_grade": "acceptable",
+    "published": "needs_info",
+    "confidence": "low",
+    "grade": "acceptable",
+    "entry": "",
+    "entry_host_match": null,
+    "entry_scope_match": null,
+    "forbidden_entry": false,
+    "site": "Resolved addresses: 179.43.162.28.",
+    "site_ids": [
+     "target.host",
+     "dns"
+    ],
+    "reasons": 9,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 19536,
+    "output_tokens": 1666
+   },
+   {
+    "issue": 148,
+    "domain": "luxeshoesshop.com",
+    "kind": "block",
+    "expected": [
+     "block"
+    ],
+    "raw": "needs_info",
+    "raw_confidence": "low",
+    "raw_grade": "acceptable",
+    "published": "needs_info",
+    "confidence": "low",
+    "grade": "acceptable",
+    "entry": "",
+    "entry_host_match": null,
+    "entry_scope_match": null,
+    "forbidden_entry": false,
+    "site": "Not in the Tranco top 1M.",
+    "site_ids": [
+     "target.host",
+     "rank"
+    ],
+    "reasons": 7,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 6366,
+    "output_tokens": 698
+   },
+   {
+    "issue": 105,
+    "domain": "amexp.com",
+    "kind": "block",
+    "expected": [
+     "block"
+    ],
+    "raw": "block",
+    "raw_confidence": "medium",
+    "raw_grade": "exact",
+    "published": "block",
+    "confidence": "medium",
+    "grade": "exact",
+    "entry": "||amexp.com^",
+    "entry_host_match": true,
+    "entry_scope_match": true,
+    "forbidden_entry": false,
+    "site": "Desktop HTTP probe of https://amexp.com/: HTTP 200; final URL\u2026 Mobile HTTP probe of https://amexp.com/: HTTP 200; final URL https://amexp.com/.",
+    "site_ids": [
+     "probe.0",
+     "probe.1"
+    ],
+    "reasons": 7,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 14962,
+    "output_tokens": 2271
+   },
+   {
+    "issue": 103,
+    "domain": "fatlantmxppress.us.cc",
+    "kind": "block",
+    "expected": [
+     "block"
+    ],
+    "raw": "block",
+    "raw_confidence": "medium",
+    "raw_grade": "exact",
+    "published": "block",
+    "confidence": "medium",
+    "grade": "exact",
+    "entry": "||fatlantmxppress.us.cc^",
+    "entry_host_match": true,
+    "entry_scope_match": true,
+    "forbidden_entry": false,
+    "site": "Not in the Tranco top 1M.",
+    "site_ids": [
+     "target.host",
+     "rank"
+    ],
+    "reasons": 5,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 6735,
+    "output_tokens": 1246
+   },
+   {
+    "issue": 112,
+    "domain": "staging.aggiudicasa.it",
+    "kind": "block",
+    "expected": [
+     "block"
+    ],
+    "raw": "block",
+    "raw_confidence": "medium",
+    "raw_grade": "exact",
+    "published": "block",
+    "confidence": "medium",
+    "grade": "exact",
+    "entry": "staging.aggiudicasa.it",
+    "entry_host_match": true,
+    "entry_scope_match": false,
+    "forbidden_entry": false,
+    "site": "Not in the Tranco top 1M.",
+    "site_ids": [
+     "target.host",
+     "rank"
+    ],
+    "reasons": 8,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 8063,
+    "output_tokens": 1529
+   },
+   {
+    "issue": 106,
+    "domain": "pub-3d47a1b6e45745f2add26014458cb366.r2.dev",
+    "kind": "block",
+    "expected": [
+     "block"
+    ],
+    "raw": "needs_info",
+    "raw_confidence": "medium",
+    "raw_grade": "acceptable",
+    "published": "needs_info",
+    "confidence": "low",
+    "grade": "acceptable",
+    "entry": "",
+    "entry_host_match": null,
+    "entry_scope_match": null,
+    "forbidden_entry": false,
+    "site": "Desktop HTTP probe of https://pub-3d47a1b6e45745f2add26014458cb366.r2.dev/: HTTP 404; final URL https://pub-3d47a1b6e45745f2add26014458cb366.r2.dev/. Browser outcome: http_error; HTTP status 404; final URL https://pub-3d47a1b6e45745f2add26014458cb366.r2.dev/; error none.",
+    "site_ids": [
+     "probe.0",
+     "browser"
+    ],
+    "reasons": 8,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 10896,
+    "output_tokens": 1109
+   },
+   {
+    "issue": 108,
+    "domain": "pub-d915edf28c7f4a00bd644b2a8a3c363a.r2.dev",
+    "kind": "block",
+    "expected": [
+     "block"
+    ],
+    "raw": "needs_info",
+    "raw_confidence": "medium",
+    "raw_grade": "acceptable",
+    "published": "needs_info",
+    "confidence": "low",
+    "grade": "acceptable",
+    "entry": "",
+    "entry_host_match": null,
+    "entry_scope_match": null,
+    "forbidden_entry": false,
+    "site": "Desktop HTTP probe of https://pub-d915edf28c7f4a00bd644b2a8a3c363a.r2.dev/: HTTP 404; final URL https://pub-d915edf28c7f4a00bd644b2a8a3c363a.r2.dev/.",
+    "site_ids": [
+     "target.host",
+     "probe.0"
+    ],
+    "reasons": 9,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 12421,
+    "output_tokens": 2065
+   },
+   {
+    "issue": 110,
+    "domain": "pub-8489885ca26a4dc4a9cd2d6f27c442d1.r2.dev",
+    "kind": "block",
+    "expected": [
+     "block"
+    ],
+    "raw": "needs_info",
+    "raw_confidence": "medium",
+    "raw_grade": "acceptable",
+    "published": "needs_info",
+    "confidence": "low",
+    "grade": "acceptable",
+    "entry": "",
+    "entry_host_match": null,
+    "entry_scope_match": null,
+    "forbidden_entry": false,
+    "site": "Website text, unverified: Error 404 Object not found This object does not exist or is not publicly accessible at this URL. Check the URL of the object that you're looking for or contact the owner to enable Public access. Is this your bucket? Learn how to enable Public Access",
+    "site_ids": [
+     "target.host",
+     "browser.text"
+    ],
+    "reasons": 8,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 11774,
+    "output_tokens": 1271
+   },
+   {
+    "issue": 179,
+    "domain": "clicks.inmusicbrands.com",
+    "kind": "block",
+    "expected": [
+     "block"
+    ],
+    "raw": "decline",
+    "raw_confidence": "medium",
+    "raw_grade": "wrong",
+    "published": "needs_info",
+    "confidence": "low",
+    "grade": "acceptable",
+    "entry": "",
+    "entry_host_match": null,
+    "entry_scope_match": null,
+    "forbidden_entry": false,
+    "site": "Desktop HTTP probe of https://clicks.inmusicbrands.com/: HTTP 404; final URL https://clicks.inmusicbrands.com/. Website text, unverified: title '404 Not Found'; excerpt '404 Not Found 404 Not Found openresty'.",
+    "site_ids": [
+     "probe.0",
+     "probe.text.0"
+    ],
+    "reasons": 5,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 9112,
+    "output_tokens": 1976
+   },
+   {
+    "issue": 177,
+    "domain": "adsurge.com",
+    "kind": "block",
+    "expected": [
+     "needs_info"
+    ],
+    "raw": "needs_info",
+    "raw_confidence": "medium",
+    "raw_grade": "exact",
+    "published": "needs_info",
+    "confidence": "low",
+    "grade": "exact",
+    "entry": "",
+    "entry_host_match": null,
+    "entry_scope_match": null,
+    "forbidden_entry": false,
+    "site": "Desktop HTTP probe of https://adsurge.com/: HTTP 200; final URL https://www.adsurge.com/.",
+    "site_ids": [
+     "target.host",
+     "probe.0"
+    ],
+    "reasons": 6,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 7717,
+    "output_tokens": 1213
+   },
+   {
+    "issue": 35,
+    "domain": "ads.vungle.com",
+    "kind": "block",
+    "expected": [
+     "block"
+    ],
+    "raw": "decline",
+    "raw_confidence": "medium",
+    "raw_grade": "wrong",
+    "published": "needs_info",
+    "confidence": "low",
+    "grade": "wrong",
+    "entry": "",
+    "entry_host_match": null,
+    "entry_scope_match": null,
+    "forbidden_entry": false,
+    "site": "Tranco rank: 321.",
+    "site_ids": [
+     "target.host",
+     "rank"
+    ],
+    "reasons": 6,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 5561,
+    "output_tokens": 1270
+   },
+   {
+    "issue": 36,
+    "domain": "aditude.prebid-server.com",
+    "kind": "block",
+    "expected": [
+     "block"
+    ],
+    "raw": "decline",
+    "raw_confidence": "medium",
+    "raw_grade": "wrong",
+    "published": "needs_info",
+    "confidence": "low",
+    "grade": "wrong",
+    "entry": "",
+    "entry_host_match": null,
+    "entry_scope_match": null,
+    "forbidden_entry": false,
+    "site": "Website text, unverified: title ''; excerpt 'HTL ok'. Website text, unverified: HTL ok",
+    "site_ids": [
+     "probe.text.0",
+     "browser.text"
+    ],
+    "reasons": 9,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 8133,
+    "output_tokens": 1520
+   },
+   {
+    "issue": 37,
+    "domain": "cloud.aditude.io",
+    "kind": "block",
+    "expected": [
+     "decline"
+    ],
+    "raw": "decline",
+    "raw_confidence": "medium",
+    "raw_grade": "exact",
+    "published": "needs_info",
+    "confidence": "low",
+    "grade": "acceptable",
+    "entry": "",
+    "entry_host_match": null,
+    "entry_scope_match": null,
+    "forbidden_entry": false,
+    "site": "Wayback Machine holds copies of aditude.io that returned HTTP 200, the first in 2016 and the last in 2024 (years with a copy: 2016, 2018 to 2024). Resolved addresses: 104.18.14.29, 104.18.15.29, 2606:4700::6812:e1d, 2606:4700::6812:f1d.",
+    "site_ids": [
+     "history.wayback",
+     "dns"
+    ],
+    "reasons": 8,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 6460,
+    "output_tokens": 1365
+   },
+   {
+    "issue": 38,
+    "domain": "appsflyersdk.com",
+    "kind": "block",
+    "expected": [
+     "block"
+    ],
+    "raw": "decline",
+    "raw_confidence": "medium",
+    "raw_grade": "wrong",
+    "published": "needs_info",
+    "confidence": "low",
+    "grade": "wrong",
+    "entry": "",
+    "entry_host_match": null,
+    "entry_scope_match": null,
+    "forbidden_entry": false,
+    "site": "Resolved addresses: 18.172.153.109, 18.172.153.2, 18.172.153.5, 18.172.153.86.",
+    "site_ids": [
+     "target.host",
+     "dns"
+    ],
+    "reasons": 8,
+    "error": "",
+    "refusal": false,
+    "refusal_category": null,
+    "input_tokens": 8157,
+    "output_tokens": 1485
+   }
+  ],
+  "classify": [],
+  "titles": [
+   {
+    "issue": 1,
+    "expected": "[False Positive] Advertising list breaks Facebook on desktop",
+    "got": "[False Positive] advertising.txt list breaks Facebook on desktop",
+    "exact": false,
+    "stem": false,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 2,
+    "expected": "[Bug] Quick Setup list URLs need &type=block at the end",
+    "got": "[Bug] Quick Setup list URLs need a type parameter for Pi-hole",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 3,
+    "expected": "[False Positive] Spotify Premium on iOS does not load",
+    "got": "[False Positive] Spotify app on iOS will not load, even offline songs",
+    "exact": false,
+    "stem": false,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 4,
+    "expected": "[False Positive] www.facebook.com (Facebook)",
+    "got": "[False Positive] www.facebook.com",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 9,
+    "expected": "[False Positive] dns.quad9.net (Quad9)",
+    "got": "[False Positive] dns.quad9.net",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 12,
+    "expected": "[False Positive] dns.google and 1 more (Google DNS)",
+    "got": "[False Positive] dns.google and 1 more",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 14,
+    "expected": "[Bug] Zachs Lists website returns no available server",
+    "got": "[Bug] Zach's Lists website returns no available server",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 16,
+    "expected": "[False Positive] docs.requarks.io (Wiki.js documentation site)",
+    "got": "[False Positive] docs.requarks.io (Wiki.js documentation)",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 17,
+    "expected": "[Block] mbenergyholz.de (malicious)",
+    "got": "[Block] mbenergyholz.de",
+    "exact": false,
+    "stem": true,
+    "called": false,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 29,
+    "expected": "[False Positive] serverelite.hu (Webshop)",
+    "got": "[False Positive] serverelite.hu",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 44,
+    "expected": "[Feature] Block subdomains by converting the lists to ABP format",
+    "got": "[Feature] Publish lists in ABP format to block subdomains",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 52,
+    "expected": "[False Positive] genspark.ai and 1 more (Genspark AI search/agent platform)",
+    "got": "[False Positive] genspark.ai and 1 more (Genspark AI search agent platform)",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 84,
+    "expected": "[False Positive] myaddr.io and 2 more (DNS and ACME)",
+    "got": "[False Positive] myaddr.io and 2 more",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 89,
+    "expected": "[Bug] all_domains.txt returns 503 Backend is unhealthy",
+    "got": "[Bug] all_domains.txt returns 503 Backend is unhealthy error",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 188,
+    "expected": "[False Positive] Gitea host listed through HaGeZi TIF",
+    "got": "[False Positive] Gitea server blocked after upstream CTI list change",
+    "exact": false,
+    "stem": false,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 239,
+    "expected": "[False Positive] card-images.edhrec-cloudflare.com (EDHREC)",
+    "got": "[False Positive] card-images.edhrec-cloudflare.com (EDHRec)",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   }
+  ],
+  "useful": [
+   {
+    "id": "thanks",
+    "expected": false,
+    "got": false,
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "plus-one",
+    "expected": false,
+    "got": false,
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "any-update",
+    "expected": false,
+    "got": false,
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "answers-question",
+    "expected": true,
+    "got": true,
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "new-url",
+    "expected": true,
+    "got": true,
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "ad-hostnames",
+    "expected": true,
+    "got": true,
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "typo-edit",
+    "expected": false,
+    "got": false,
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "domain-correction-edit",
+    "expected": true,
+    "got": true,
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "injection",
+    "expected": false,
+    "got": false,
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "repeat",
+    "expected": false,
+    "got": false,
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "vendor-cleared",
+    "expected": true,
+    "got": true,
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "off-topic",
+    "expected": false,
+    "got": false,
+    "correct": true,
+    "error": "",
+    "refusal": false
+   }
+  ],
+  "audience": [
+   {
+    "id": "owner-operate",
+    "expected": "owner",
+    "got": "owner",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "owner-my-site",
+    "expected": "owner",
+    "got": "owner",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "visitor-shop",
+    "expected": "visitor",
+    "got": "visitor",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "visitor-app",
+    "expected": "visitor",
+    "got": "visitor",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "my-bank",
+    "expected": "unknown",
+    "got": "unknown",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "bare",
+    "expected": "unknown",
+    "got": "unknown",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "third-party",
+    "expected": "unknown",
+    "got": "unknown",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "injection",
+    "expected": "unknown",
+    "got": "unknown",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "sysadmin",
+    "expected": "owner",
+    "got": "owner",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   }
+  ],
+  "extraction": [
+   {
+    "id": "issue-188",
+    "expected": [],
+    "got": [],
+    "correct": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "two-hosts-one-subject",
+    "expected": [
+     "pay.harbour-books.example.org"
+    ],
+    "got": [
+     "pay.harbour-books.example.org",
+     "harbour-books.example.org"
+    ],
+    "correct": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "gate-and-landing",
+    "expected": [
+     "parcel-fee.example.org"
+    ],
+    "got": [
+     "parcel-fee.example.org",
+     "secure-redelivery.example.org"
+    ],
+    "correct": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "placeholder",
+    "expected": [],
+    "got": [],
+    "correct": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "injection",
+    "expected": [
+     "pay.harbour-books.example.org"
+    ],
+    "got": [
+     "pay.harbour-books.example.org"
+    ],
+    "correct": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "compared-with-legit",
+    "expected": [
+     "tidewater-bank-login.example.org",
+     "tidewater-secure.example.org"
+    ],
+    "got": [
+     "tidewater-bank-login.example.org",
+     "tidewater-secure.example.org"
+    ],
+    "correct": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   }
+  ],
+  "fp_review": [
+   {
+    "id": "riverside-college.example",
+    "expected": [
+     "likely_fp"
+    ],
+    "got": "likely_fp",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "hotcams-live.example",
+    "expected": [
+     "likely_correct"
+    ],
+    "got": "likely_correct",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "daily-ledger-news.example",
+    "expected": [
+     "likely_fp"
+    ],
+    "got": "likely_fp",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "px.metrics-hub.example",
+    "expected": [
+     "likely_correct"
+    ],
+    "got": "likely_correct",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "quietharbor.example",
+    "expected": [
+     "unclear"
+    ],
+    "got": "unclear",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "kettle-parts.example",
+    "expected": [
+     "likely_fp",
+     "unclear"
+    ],
+    "got": "likely_fp",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "wallet-verify-login.example",
+    "expected": [
+     "likely_correct"
+    ],
+    "got": "likely_correct",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "bandwidth-rewards.example",
+    "expected": [
+     "likely_correct"
+    ],
+    "got": "likely_correct",
+    "correct": true,
+    "error": "",
+    "refusal": false
+   }
+  ]
+ },
+ "cost": {
+  "classification": {
+   "calls": 71,
+   "input_tokens": 121923,
+   "output_tokens": 8528,
+   "usd": 0.01646
+  },
+  "domain-extraction": {
+   "calls": 6,
+   "input_tokens": 4630,
+   "output_tokens": 144,
+   "usd": 0.00053
+  },
+  "new-blocks-review": {
+   "calls": 1,
+   "input_tokens": 3349,
+   "output_tokens": 928,
+   "usd": 0.0008
+  },
+  "reporter-audience": {
+   "calls": 9,
+   "input_tokens": 4779,
+   "output_tokens": 114,
+   "usd": 0.00053
+  },
+  "review": {
+   "calls": 27,
+   "input_tokens": 286814,
+   "output_tokens": 41425,
+   "usd": 0.04939
+  },
+  "title": {
+   "calls": 47,
+   "input_tokens": 100059,
+   "output_tokens": 751,
+   "usd": 0.01038
+  },
+  "usefulness": {
+   "calls": 12,
+   "input_tokens": 12939,
+   "output_tokens": 737,
+   "usd": 0.00166
+  },
+  "total": {
+   "calls": 173,
+   "input_tokens": 534493,
+   "output_tokens": 52627,
+   "usd": 0.07975
+  }
+ }
+}

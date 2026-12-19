@@ -126,6 +126,7 @@ def pin_feeds(results: list[SourceResult], pinned: list[tuple[str, str, bool]]) 
     by_name = {result.source.name: result for result in results}
     for result in results:
         result.entries = []
+        result.error = None
     for name, domain, subdomains in pinned:
         if name not in by_name:
             by_name[name] = SourceResult(Source("", name, "malicious", subdomains))
@@ -157,19 +158,20 @@ def collect_review(case: dict[str, Any], github: GitHub, today: date) -> dict[st
     def scan(sources: list[Source], targets: set[str]) -> list[SourceResult]:
         results = real_scan(sources, targets)
         live_feeds.extend(sorted([result.source.name, entry.domain, entry.subdomains] for result in results for entry in result.entries))
-        return results if pinned is None else pin_feeds(results, [tuple(row) for row in pinned])
+        return results if pinned is None else pin_feeds(results, [(str(name), str(domain), bool(subdomains)) for name, domain, subdomains in pinned])
 
     def unknown(*args: object, **kwargs: object) -> None:
         raise PublishedUnknown("treated as unknown for a snapshot taken after the maintainer acted")
 
-    triage_main.scan_sources = scan
+    setattr(triage_main, "scan_sources", scan)
     if case["published"] == "unknown":
-        published.search_published = unknown
+        setattr(published, "search_published", unknown)
     saved_key = os.environ.pop("VIRUSTOTAL_API_KEY", None)
     try:
         evidence = triage_main.gather(request, root, github, argparse.Namespace(no_screenshot=False))
     finally:
-        triage_main.scan_sources, published.search_published = real_scan, real_published
+        setattr(triage_main, "scan_sources", real_scan)
+        setattr(published, "search_published", real_published)
         if saved_key is not None:
             os.environ["VIRUSTOTAL_API_KEY"] = saved_key
     evidence.failures = [failure for failure in evidence.failures if "PublishedUnknown" not in failure]
