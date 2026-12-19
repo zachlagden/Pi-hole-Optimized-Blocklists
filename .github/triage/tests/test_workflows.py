@@ -408,6 +408,9 @@ def test_upgrade_publisher_commits_on_the_tested_commit_and_opens_a_labelled_pul
     assert {"title=chore(deps): upgrade triage dependencies", "head=chore/uv-lock-upgrade", "base=main", "body=@body.md"} <= set(calls[7]["args"])
     assert "labels[]=maintenance" in calls[8]["args"]
     assert "Updated acme-lib v1.0.0 -> v1.1.0" in body.splitlines()
+    assert "[the upgrade run](https://github.com/acme/lists/actions/runs/1)" in body
+    assert "wait for approval" in body and "**Approve workflows to run**" in body
+    assert "starts no checks" not in body
     assert "https://github.com/acme/lists/actions/runs/1" in body
     assert summary == "Pull request #7 carries commit commit1.\n"
 
