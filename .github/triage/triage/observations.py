@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 from triage.email_reply import is_notification_url
 from triage.evidence import Evidence
 from triage.issue_form import NO_RESPONSE, parse_sections
+from triage.listing import listing_status
 from triage.live import URL_RE, content_outcome
 from triage.policy import MIN_REPUTABLE_VT_HITS, SHARED_PATH_HOSTS, THREAT_INTEL_SOURCES
 from triage.publication_safety import public_text, safe_data, trim_sentences
@@ -87,6 +88,18 @@ def collect(
             support = ("block",) if result.source.name in THREAT_INTEL_SOURCES else ()
             add(f"feed.{index}", "bot_measurement", result.source.name,
                 f"{result.source.name} lists an entry blocking {evidence.domain}.", support)
+    for index, item in enumerate(evidence.published.lists if evidence.published else ()):
+        built = f" (built {item.built})" if item.built else ""
+        if item.error:
+            fact = f"Published {item.name} could not be checked ({item.error}); whether it holds the host is unknown, not absent."
+        elif item.found:
+            fact = f"Published {item.name}{built} contains " + ", ".join(sorted(item.found)) + "."
+        else:
+            fact = f"Published {item.name}{built} does not contain {evidence.domain}."
+        add(f"published.{index}", "bot_measurement", "published list download", fact)
+    if listing := listing_status(evidence):
+        add("listing.status", "bot_measurement", "feed scan and published list check", listing.summary,
+            ("decline",) if listing.handled else ())
     for index, vt in enumerate(evidence.virustotal):
         if vt.error or not vt.found:
             fact = f"VirusTotal lookup for {vt.domain}: {vt.error or 'no record'}."

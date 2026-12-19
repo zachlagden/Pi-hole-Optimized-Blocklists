@@ -5,6 +5,7 @@ from triage.github_api import Reporter
 from triage.issue_form import IssueRequest
 from triage.live import Fetch
 from triage.materials import Material
+from triage.published import Published
 from triage.repo_state import RepoMatch
 from triage.reputation import Registration, VirusTotal
 from triage.screenshot import Capture
@@ -23,6 +24,7 @@ class Evidence:
     sources: list[SourceResult] = field(default_factory=list)
     coverage: Coverage | None = None
     apex_coverage: Coverage | None = None
+    published: Published | None = None
     virustotal: list[VirusTotal] = field(default_factory=list)
     registration: Registration | None = None
     tranco_rank: int | None = None
