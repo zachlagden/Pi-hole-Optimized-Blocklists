@@ -108,7 +108,7 @@ def test_review_sends_structured_request_and_reads_past_a_thinking_block(
     item = evidence()
     item.request.details = "Reporter sentence that must stay in the user turn"
     item.capture = Capture(png(), "Acme page text", "https://example.com/", status=200, outcome="rendered")
-    review = ai_review.review(item, "", FAKE_KEY, today=date(2031, 4, 11))
+    review = ai_review.review(item, FAKE_KEY, today=date(2031, 4, 11))
     assert review.error is None and review.recommendation == "needs_info" and review.confidence == "low"
     assert review.site == "Website text, unverified: Acme page text" and review.site_observation_ids == ["browser.text"]
     assert_request_shape(api, ai_review.SYSTEM_PROMPT, "medium", ai_review.REVIEW_SCHEMA, 16000)
@@ -150,7 +150,7 @@ def test_schema_shape_does_not_replace_post_validation(monkeypatch: pytest.Monke
     reply = REVIEW_REPLY | {"recommendation": "block", "confidence": "high", "suggested_entry": "||other.example^",
                             "supporting_observation_ids": ["invented.id"], "reason_observation_ids": ["invented.id"]}
     FakeApi(monkeypatch, replying(reply))
-    review = ai_review.review(evidence(), "", FAKE_KEY, today=date(2031, 4, 11))
+    review = ai_review.review(evidence(), FAKE_KEY, today=date(2031, 4, 11))
     assert review.recommendation == "needs_info" and review.confidence == "low" and review.suggested_entry == ""
     assert review.reasons == ["No referenced observation facts were selected for publication."]
 
@@ -211,7 +211,7 @@ def test_unusable_replies_become_the_no_ai_view_path_with_the_reason(
     monkeypatch: pytest.MonkeyPatch, response: dict[str, Any], kind: str, detail: str,
 ) -> None:
     FakeApi(monkeypatch, lambda request: httpx2.Response(200, json=response))
-    review = ai_review.review(evidence(), "", FAKE_KEY, today=date(2031, 4, 11))
+    review = ai_review.review(evidence(), FAKE_KEY, today=date(2031, 4, 11))
     assert review.error == f"{kind}: {detail}" and review.recommendation == ""
     state = rerun.next_state(evidence().request, None, review, "", [])
     assert state.history[-1].endswith(": first triage, with no AI view.")
@@ -267,7 +267,7 @@ def test_typed_errors_map_to_the_unavailable_notice_without_leaking(
 ) -> None:
     api = FakeApi(monkeypatch, handler)
     item = evidence()
-    review = ai_review.review(item, "", FAKE_KEY, today=date(2031, 4, 11))
+    review = ai_review.review(item, FAKE_KEY, today=date(2031, 4, 11))
     assert review.error is not None and review.error.startswith(f"{kind}: {detail}")
     assert len(api.requests) == 1
     block = render._review_block(review)
@@ -289,7 +289,7 @@ def test_error_text_never_carries_the_key_headers_or_request_body(monkeypatch: p
     FakeApi(monkeypatch, echo)
     item = evidence()
     item.request.details = "Private reporter detail from the request body"
-    review = ai_review.review(item, "", FAKE_KEY, today=date(2031, 4, 11))
+    review = ai_review.review(item, FAKE_KEY, today=date(2031, 4, 11))
     assert review.error is not None
     assert FAKE_KEY not in review.error and "[redacted]" in review.error
     assert "Private reporter detail" not in review.error and "anthropic-version" not in review.error
@@ -303,7 +303,7 @@ def test_a_failed_review_input_is_reported_without_calling_the_api(monkeypatch: 
         raise ValueError("private evidence detail")
 
     monkeypatch.setattr(ai_review, "collect", broken)
-    review = ai_review.review(evidence(), "", FAKE_KEY)
+    review = ai_review.review(evidence(), FAKE_KEY)
     assert review.error == "ValueError: the review input could not be built from the evidence"
     assert api.requests == []
 
@@ -681,11 +681,11 @@ def test_review_prompt_names_the_feeds_from_policy() -> None:
 def test_question_topics_become_fixed_wording(monkeypatch: pytest.MonkeyPatch) -> None:
     reply = REVIEW_REPLY | {"questions": ["serving_hostnames", "invented_topic", "serving_hostnames"]}
     FakeApi(monkeypatch, replying(reply))
-    review = ai_review.review(evidence(), "", FAKE_KEY, today=date(2031, 4, 11))
+    review = ai_review.review(evidence(), FAKE_KEY, today=date(2031, 4, 11))
     assert review.questions == [QUESTION_TEXT["serving_hostnames"]]
     assert ai_review.for_publication(review).questions == review.questions
     FakeApi(monkeypatch, replying(REVIEW_REPLY))
-    assert ai_review.review(evidence(), "", FAKE_KEY, today=date(2031, 4, 11)).questions == [SAFE_QUESTION]
+    assert ai_review.review(evidence(), FAKE_KEY, today=date(2031, 4, 11)).questions == [SAFE_QUESTION]
 
 
 def test_signals_reach_the_model_and_the_scanner_bar_stays_out_of_tracking_requests() -> None:

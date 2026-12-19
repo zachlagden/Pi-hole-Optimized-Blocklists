@@ -115,7 +115,7 @@ def review_case(case: dict[str, Any], api_key: str) -> dict[str, Any]:
         return {"issue": case["issue"], "skipped": "no snapshot"}
     with path.open("rb") as handle:
         snapshot = pickle.load(handle)
-    review = ai_review.review(snapshot["evidence"], "", api_key, None, today=snapshot["today"])
+    review = ai_review.review(snapshot["evidence"], api_key, None, today=snapshot["today"])
     record = last_call()
     raw = record.get("data") or {}
     host, subdomains = entry_parts(review.suggested_entry)

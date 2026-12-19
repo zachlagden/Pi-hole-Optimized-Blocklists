@@ -17,7 +17,7 @@ from triage.report_sections import (
 from triage.signals import Signal
 from triage.signals import provider_flags as _provider_flags
 from triage.text import safe
-from triage.verdict import LEAN_LABEL, signal_text
+from triage.verdict import signal_text
 
 FOOTER = (
     "<sub>This report collects evidence for the maintainer and changes no list. Upstream results reflect today's feeds, "
@@ -33,21 +33,7 @@ SUGGESTION_TEXT = {
     "needs_info": "needs info",
 }
 
-__all__ = ["MARKER", "comment_markdown", "evidence_note", "facts_text", "first_sentence", "label_lines", "live_lines", "safe"]
-
-
-def facts_text(evidence: Evidence, signals: list[Signal], bar: tuple[bool, str] | None) -> str:
-    sections = [
-        ("Repository", repository_lines(evidence)),
-        ("Upstream sources that list it or a parent", [row.strip("| ").replace(" | ", ", ") for row in source_rows(evidence)] or ["none"]),
-        ("Reputation", virustotal_lines(evidence) + registration_lines(evidence)),
-        ("Live site", live_lines(evidence)),
-        ("Referenced materials (source claims remain unverified)", material_lines(evidence)),
-        ("Signals", [f"{LEAN_LABEL[s.lean]}: {safe(s.text, 600)}" for s in signals] or ["none"]),
-    ]
-    if bar is not None:
-        sections.append(("Automated block corroboration", [("met: " if bar[0] else "not met: ") + safe(bar[1], 600)]))
-    return "\n".join(f"{title}:\n" + "\n".join(f"- {line}" for line in lines) for title, lines in sections)
+__all__ = ["MARKER", "comment_markdown", "evidence_note", "first_sentence", "label_lines", "live_lines", "safe"]
 
 
 def suggestion_text(recommendation: str) -> str:

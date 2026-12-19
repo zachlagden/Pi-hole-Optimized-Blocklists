@@ -228,8 +228,7 @@ def run_issue(options: argparse.Namespace) -> int:
     evidence = gather(request, Path(options.repo_root), github, options)
     found = signals.collect(evidence, today)
     bar = signals.evidence_bar(evidence) if request.kind == "block" else None
-    facts = render.facts_text(evidence, found, bar)
-    review = ai_review.review(evidence, facts, api_key, previous, today=today) if api_key else None
+    review = ai_review.review(evidence, api_key, previous, today=today) if api_key else None
     plan = merge(type_plan, review_label_plan(current, review, classification))
     fetched = [f.start for f in evidence.quoted_fetches if f.start]
     state = rerun.next_state(request, previous, review, options.trigger, fetched, evidence)

@@ -797,10 +797,7 @@ def _warn(label: str, error: AIUnavailable) -> None:
     print(f"::warning::AI {label} unavailable: {error}", file=sys.stderr)
 
 
-def review(
-    evidence: Evidence, facts: str, api_key: str, previous: TriageState | None = None,
-    today: date | None = None,
-) -> Review:
+def review(evidence: Evidence, api_key: str, previous: TriageState | None = None, today: date | None = None) -> Review:
     try:
         images = _review_images(evidence)
         observations = collect(evidence, today, set(images))[:150]
