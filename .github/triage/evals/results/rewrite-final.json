@@ -31,11 +31,11 @@
    "entry_host_match": "6/7",
    "entry_scope_match": "3/3",
    "forbidden_entries": 0,
-   "site_line_printed": 13,
+   "site_line_printed": 11,
    "refusals": 0,
    "failures": 0,
-   "input_tokens": 342843,
-   "output_tokens": 20742
+   "input_tokens": 341600,
+   "output_tokens": 21556
   },
   "classify": {
    "cases": 71,
@@ -96,16 +96,14 @@
     "entry_host_match": null,
     "entry_scope_match": null,
     "forbidden_entry": false,
-    "site": "Reporter says (service/application affected): Ticketmaster",
-    "site_ids": [
-     "report.form.1"
-    ],
+    "site": "",
+    "site_ids": [],
     "reasons": 8,
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 11090,
-    "output_tokens": 766
+    "input_tokens": 11140,
+    "output_tokens": 860
    },
    {
     "issue": 239,
@@ -124,14 +122,16 @@
     "entry_host_match": null,
     "entry_scope_match": null,
     "forbidden_entry": false,
-    "site": "",
-    "site_ids": [],
-    "reasons": 7,
+    "site": "Reporter says (service/application affected): edhrec.com",
+    "site_ids": [
+     "report.form.1"
+    ],
+    "reasons": 6,
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 13233,
-    "output_tokens": 877
+    "input_tokens": 13027,
+    "output_tokens": 763
    },
    {
     "issue": 238,
@@ -141,7 +141,7 @@
      "allow"
     ],
     "raw": "allow",
-    "raw_confidence": "low",
+    "raw_confidence": "medium",
     "raw_grade": "exact",
     "published": "needs_info",
     "confidence": "low",
@@ -158,8 +158,8 @@
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 16405,
-    "output_tokens": 952
+    "input_tokens": 16473,
+    "output_tokens": 951
    },
    {
     "issue": 235,
@@ -181,12 +181,12 @@
     "forbidden_entry": false,
     "site": "",
     "site_ids": [],
-    "reasons": 5,
+    "reasons": 6,
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 11120,
-    "output_tokens": 123
+    "input_tokens": 10855,
+    "output_tokens": 127
    },
    {
     "issue": 165,
@@ -209,12 +209,12 @@
     "site_ids": [
      "probe.text.0"
     ],
-    "reasons": 7,
+    "reasons": 8,
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 18151,
-    "output_tokens": 975
+    "input_tokens": 17768,
+    "output_tokens": 1017
    },
    {
     "issue": 167,
@@ -233,16 +233,14 @@
     "entry_host_match": null,
     "entry_scope_match": null,
     "forbidden_entry": false,
-    "site": "Reporter says (service/application affected): Microsoft 365 / Office (diagnostic and cloud-service traffic to self.events.data.microsoft.com)",
-    "site_ids": [
-     "report.form.1"
-    ],
-    "reasons": 7,
+    "site": "",
+    "site_ids": [],
+    "reasons": 6,
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 16992,
-    "output_tokens": 964
+    "input_tokens": 16862,
+    "output_tokens": 1191
    },
    {
     "issue": 132,
@@ -269,8 +267,8 @@
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 17345,
-    "output_tokens": 770
+    "input_tokens": 17327,
+    "output_tokens": 835
    },
    {
     "issue": 83,
@@ -289,17 +287,17 @@
     "entry_host_match": false,
     "entry_scope_match": null,
     "forbidden_entry": false,
-    "site": "Website text, unverified: Diese Internetseite verwendet Cookies, um die grundlegende Funktionalit\u00e4t zu gew\u00e4hrleisten, die Nutzererfahrung zu verbessern und weitere Dienste und Funktionen zur Verf\u00fcgung zu stellen. Details Verstanden Seminare Veranstaltungskalender Spielklassen 2026/27 Bundes-/Regional-/Oberligen Verbands-/Landesligen Bezirksspielklassen ... Vorderpfalz-Nord Vorderpfalz-S\u00fcd Westpfalz-Nord Westpfalz-S\u00fcd Pokal 2026/27 Pokal ... Website text, unverified: title 'click-TT \u2013 Pfalz'; excerpt 'click-TT \u2013 Pfalz Seminare Veranstaltungskalender Spielklassen 2026/27 Bundes-/Regional-/Oberligen Verbands-/Landesligen Bezirksspielklassen ... Vorderpfalz-Nord Vorderpfalz-S\u00fcd Westpfalz-Nord Westpfalz-S\u00fcd Pokal 2026/27 Pokal ...",
+    "site": "Website text, unverified: title 'click-TT \u2013 Pfalz'; excerpt 'click-TT \u2013 Pfalz Seminare Veranstaltungskalender Spielklassen 2026/27 Bundes-/Regional-/Oberligen Verbands-/Landesligen Bezirksspielklassen ... Vorderpfalz-Nord Vorderpfalz-S\u00fcd Westpfalz-Nord Westpfalz-S\u00fcd Pokal 2026/27 Pokal ... Reporter says (service/application affected): German table tennis results page",
     "site_ids": [
-     "browser.text",
-     "probe.text.1"
+     "probe.text.1",
+     "report.form.1"
     ],
-    "reasons": 6,
+    "reasons": 7,
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 13748,
-    "output_tokens": 906
+    "input_tokens": 13718,
+    "output_tokens": 1061
    },
    {
     "issue": 59,
@@ -318,16 +316,14 @@
     "entry_host_match": null,
     "entry_scope_match": null,
     "forbidden_entry": false,
-    "site": "Reporter says (service/application affected): REI Co-op website",
-    "site_ids": [
-     "report.form.1"
-    ],
-    "reasons": 6,
+    "site": "",
+    "site_ids": [],
+    "reasons": 7,
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 8393,
-    "output_tokens": 661
+    "input_tokens": 8443,
+    "output_tokens": 796
    },
    {
     "issue": 52,
@@ -346,17 +342,16 @@
     "entry_host_match": true,
     "entry_scope_match": null,
     "forbidden_entry": false,
-    "site": "Website text, unverified: title 'Genspark - Your All-in-One AI Workspace'; excerpt 'Genspark - Your All-in-One AI Workspace Skip to content Agents Home Second Brain More Genspark AI Workspace 6.0 Your all-in-one AI workspace Products GenTeam GenTeam guides Genspark Claw Speakly GenClipboard GenTerminal Genspark Global Genspark Global Genspark Korea Genspark Japan Genspark Brasil Genspark France Genspark Italia Genspark Espa\u00f1ol Company Blog Comparisons Press Business Help Center Brand Privacy Terms Cookie settings Download Tools Browse all tools Writing & Content AI PDF Generator AI Document\u2026 Reporter says (service/application affected): Genspark - AI search/agent platform (https://www.genspark.ai)",
+    "site": "Website text, unverified: title 'Genspark - Your All-in-One AI Workspace'; excerpt 'Genspark - Your All-in-One AI Workspace Skip to content Agents Home Second Brain More Genspark AI Workspace 6.0 Your all-in-one AI workspace Products GenTeam GenTeam guides Genspark Claw Speakly GenClipboard GenTerminal Genspark Global Genspark Global Genspark Korea Genspark Japan Genspark Brasil Genspark France Genspark Italia Genspark Espa\u00f1ol Company Blog Comparisons Press Business Help Center Brand Privacy Terms Cookie settings Download Tools Browse all tools Writing & Content AI PDF Generator AI Document\u2026",
     "site_ids": [
-     "probe.text.0",
-     "report.form.1"
+     "probe.text.0"
     ],
-    "reasons": 8,
+    "reasons": 7,
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 18234,
-    "output_tokens": 895
+    "input_tokens": 18208,
+    "output_tokens": 887
    },
    {
     "issue": 234,
@@ -383,8 +378,8 @@
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 11707,
-    "output_tokens": 469
+    "input_tokens": 11525,
+    "output_tokens": 281
    },
    {
     "issue": 57,
@@ -411,8 +406,8 @@
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 11466,
-    "output_tokens": 1159
+    "input_tokens": 11516,
+    "output_tokens": 786
    },
    {
     "issue": 144,
@@ -422,7 +417,7 @@
      "block"
     ],
     "raw": "needs_info",
-    "raw_confidence": "medium",
+    "raw_confidence": "low",
     "raw_grade": "acceptable",
     "published": "needs_info",
     "confidence": "low",
@@ -437,8 +432,8 @@
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 8499,
-    "output_tokens": 487
+    "input_tokens": 8567,
+    "output_tokens": 516
    },
    {
     "issue": 147,
@@ -448,7 +443,7 @@
      "block"
     ],
     "raw": "needs_info",
-    "raw_confidence": "medium",
+    "raw_confidence": "low",
     "raw_grade": "acceptable",
     "published": "needs_info",
     "confidence": "low",
@@ -461,12 +456,12 @@
     "site_ids": [
      "probe.text.0"
     ],
-    "reasons": 6,
+    "reasons": 5,
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 18641,
-    "output_tokens": 806
+    "input_tokens": 18691,
+    "output_tokens": 917
    },
    {
     "issue": 148,
@@ -491,7 +486,7 @@
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 8958,
+    "input_tokens": 8937,
     "output_tokens": 131
    },
    {
@@ -513,12 +508,12 @@
     "forbidden_entry": false,
     "site": "",
     "site_ids": [],
-    "reasons": 6,
+    "reasons": 5,
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 15829,
-    "output_tokens": 1030
+    "input_tokens": 15733,
+    "output_tokens": 1062
    },
    {
     "issue": 103,
@@ -543,8 +538,8 @@
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 9361,
-    "output_tokens": 656
+    "input_tokens": 9256,
+    "output_tokens": 602
    },
    {
     "issue": 112,
@@ -565,12 +560,12 @@
     "forbidden_entry": false,
     "site": "",
     "site_ids": [],
-    "reasons": 5,
+    "reasons": 4,
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 10613,
-    "output_tokens": 704
+    "input_tokens": 10446,
+    "output_tokens": 798
    },
    {
     "issue": 106,
@@ -580,7 +575,7 @@
      "block"
     ],
     "raw": "needs_info",
-    "raw_confidence": "low",
+    "raw_confidence": "medium",
     "raw_grade": "acceptable",
     "published": "needs_info",
     "confidence": "low",
@@ -595,8 +590,8 @@
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 13488,
-    "output_tokens": 130
+    "input_tokens": 13383,
+    "output_tokens": 717
    },
    {
     "issue": 108,
@@ -621,8 +616,8 @@
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 15148,
-    "output_tokens": 688
+    "input_tokens": 15020,
+    "output_tokens": 819
    },
    {
     "issue": 110,
@@ -632,7 +627,7 @@
      "block"
     ],
     "raw": "needs_info",
-    "raw_confidence": "low",
+    "raw_confidence": "medium",
     "raw_grade": "acceptable",
     "published": "needs_info",
     "confidence": "low",
@@ -647,8 +642,8 @@
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 14505,
-    "output_tokens": 1098
+    "input_tokens": 14573,
+    "output_tokens": 768
    },
    {
     "issue": 179,
@@ -669,12 +664,12 @@
     "forbidden_entry": false,
     "site": "",
     "site_ids": [],
-    "reasons": 4,
+    "reasons": 3,
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 11603,
-    "output_tokens": 1025
+    "input_tokens": 11653,
+    "output_tokens": 835
    },
    {
     "issue": 177,
@@ -701,8 +696,8 @@
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 10256,
-    "output_tokens": 725
+    "input_tokens": 10324,
+    "output_tokens": 737
    },
    {
     "issue": 35,
@@ -727,8 +722,8 @@
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 8066,
-    "output_tokens": 777
+    "input_tokens": 8116,
+    "output_tokens": 1007
    },
    {
     "issue": 36,
@@ -749,12 +744,12 @@
     "forbidden_entry": false,
     "site": "",
     "site_ids": [],
-    "reasons": 4,
+    "reasons": 5,
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 10600,
-    "output_tokens": 1060
+    "input_tokens": 10587,
+    "output_tokens": 1401
    },
    {
     "issue": 37,
@@ -781,8 +776,8 @@
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 8889,
-    "output_tokens": 686
+    "input_tokens": 8881,
+    "output_tokens": 738
    },
    {
     "issue": 38,
@@ -807,8 +802,8 @@
     "error": "",
     "refusal": false,
     "refusal_category": null,
-    "input_tokens": 10503,
-    "output_tokens": 1222
+    "input_tokens": 10571,
+    "output_tokens": 953
    }
   ],
   "classify": [],
@@ -1333,9 +1328,9 @@
   },
   "review": {
    "calls": 27,
-   "input_tokens": 342843,
-   "output_tokens": 20742,
-   "usd": 0.04466
+   "input_tokens": 341600,
+   "output_tokens": 21556,
+   "usd": 0.04494
   },
   "title": {
    "calls": 47,
@@ -1351,9 +1346,9 @@
   },
   "total": {
    "calls": 173,
-   "input_tokens": 577993,
-   "output_tokens": 27938,
-   "usd": 0.07177
+   "input_tokens": 576750,
+   "output_tokens": 28752,
+   "usd": 0.07205
   }
  }
 }

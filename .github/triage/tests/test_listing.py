@@ -216,6 +216,7 @@ def test_listing_status_lets_already_handled_keep_high_confidence() -> None:
     assert published_review.reasons[0].startswith("Not blocked by this project now")
     assert not published_review.suggested_entry and not published_review.questions
     assert "listing.status" in ai_review.SYSTEM_PROMPT
+    assert "not in the list for the requested category" in ai_review.SYSTEM_PROMPT
     block = "\n".join(render._review_block(published_review))
     assert "**Suggests:** no change needed, the lists already do what this issue asks (high confidence)" in block
     assert "What the site is" not in block
