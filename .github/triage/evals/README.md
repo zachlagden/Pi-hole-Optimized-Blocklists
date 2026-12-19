@@ -50,6 +50,7 @@ A run that names only some sets merges into an existing `results/<name>.json`.
 - One model call per case per run. Run a variant three times before trusting a difference of one or two cases.
 - Ground truth is one maintainer's decision, and some decisions are debatable. `cases.json` says so in the case's note.
 - The first run on an issue has no comments, so the eval does not cover re-runs or the previous-review input.
+- No case covers a block request for a host that is blocked but missing from the requested category's list. A dry run on #177 as it stands today is the check for that state.
 - The small sets are fictional and short. They catch regressions, not subtle quality changes.
 - The baseline title prompt took five of its examples from issues in the title set, so its 55 of 71 is flattered. The examples are fictional now.
 - Some ground truth rests on evidence the snapshot does not hold. The maintainer asked for proof on #57 because of reputation-site scores the bot never collects.

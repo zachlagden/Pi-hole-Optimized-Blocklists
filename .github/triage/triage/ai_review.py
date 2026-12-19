@@ -144,7 +144,9 @@ custom list has the host any more or the whitelist already allows it, whether or
 published build still holds it. A block request is already met when the host is already blocked or
 joins the lists at the next build. Choose already_handled whenever listing.status reports one of
 these, and cite listing.status as support. It is not a refusal: the reporter has what they asked
-for.
+for. One state looks similar and is not handled: listing.status can say the host is blocked but is
+not in the list for the requested category, so people who use only that list are not covered. That
+request is still open, so judge it as a block request for its category.
 decline: the request is against the project's rules. That covers a scope.restriction observation
 (a host that serves unrelated users) and a block request for something the category does not cover.
 needs_info: the evidence does not settle it either way. Choose the questions that would.

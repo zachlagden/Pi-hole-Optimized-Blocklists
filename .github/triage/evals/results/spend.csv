@@ -21,3 +21,5 @@ when,run,calls,input_tokens,output_tokens,usd
 2026-12-19T14:27Z,rewrite-final,27,342843,10943,0.03976
 2026-12-19T14:29Z,rewrite-final,27,342843,20742,0.04466
 2026-12-19T14:33Z,premerge-smoke,4,56407,3375,0.00733
+2026-12-19T14:40Z,rewrite-final,27,341600,21556,0.04494
+2026-12-19T14:45Z,two local dry runs of issue 177 (outside the runner; estimated),6,27000,1900,0.0037
