@@ -11,6 +11,8 @@ from triage.text import code, safe
 from triage.wayback import describe as describe_archive
 
 MAX_QUOTED = 3
+SCANNERS_WITH_LOOKUP = "Scanner pages, not fetched because the bot's own VirusTotal lookup is the scanner evidence in this report"
+SCANNERS_WITHOUT_LOOKUP = "Scanner pages, which the bot does not fetch. This run has no VirusTotal lookup of its own"
 EXCERPT = 300
 
 
@@ -208,6 +210,8 @@ def material_lines(evidence: Evidence) -> list[str]:
     shown = [material for material in evidence.materials if is_shown(material, evidence.domain)]
     single = [material for material in shown if material.kind not in {"scanner", "list download"}]
     lines = [f"{code(material.url, 240)} ({_where(material)}): {_finding(material)}" for material in single]
-    lines += _grouped(shown, "scanner", "Scanner pages, not fetched because the bot's own VirusTotal lookup is the scanner evidence in this report")
+    looked_up = any(not vt.error for vt in evidence.virustotal)
+    scanners = SCANNERS_WITH_LOOKUP if looked_up else SCANNERS_WITHOUT_LOOKUP
+    lines += _grouped(shown, "scanner", scanners)
     lines += _grouped(shown, "list download", "List downloads, not fetched because the published-list check in this report covers them")
     return lines

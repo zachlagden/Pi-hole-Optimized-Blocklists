@@ -147,8 +147,8 @@ def test_scanner_pages_and_list_downloads_are_listed_but_never_requested(monkeyp
         assert (by_url[url].kind, by_url[url].outcome, by_url[url].note) == ("list download", "not fetched", LIST_NOTE)
     item = Evidence(request(body), "fcheats.com", "fcheats.com", materials=found)
     report = render.comment_markdown(item, [], None, None, [])
-    scanners = [line for line in report.splitlines() if line.startswith("- Scanner pages, not fetched because")]
-    assert len(scanners) == 1 and report.count("VirusTotal lookup is the scanner evidence") == 1
+    scanners = [line for line in report.splitlines() if line.startswith("- Scanner pages, which the bot does not fetch.")]
+    assert len(scanners) == 1 and report.count("Scanner pages") == 1
     for url in ["https://www.virustotal.com/gui/domain/fcheats.com/detection", "https://safeweb.norton.com/report/show?url=fcheats.com",
                 "https://gridinsoft.com/online-virus-scanner/url/fcheats-com"]:
         assert f"`{url}`" in scanners[0]

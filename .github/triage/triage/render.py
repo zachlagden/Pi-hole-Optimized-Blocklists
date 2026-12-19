@@ -121,7 +121,7 @@ def _evidence_details(evidence: Evidence, found: verdict.Verdict) -> list[str]:
     body += _section("Live site", live_lines(evidence))
     if evidence.failures:
         body += _section("Checks that failed", [safe(failure, 200) for failure in evidence.failures])
-    count = len(evidence.failures)
+    count = len(evidence.failures) + len(evidence.failed_sources)
     failed_note = f" ({count} {'check' if count == 1 else 'checks'} failed)" if count else ""
     return _details(f"Evidence: this repository, upstream sources, reputation and live site{failed_note}", body)
 

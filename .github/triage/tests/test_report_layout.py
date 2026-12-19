@@ -18,6 +18,7 @@ from triage.live import NON_PUBLIC_DESTINATION
 from triage.materials import Material
 from triage.published import Published, PublishedList
 from triage.repo_state import RepoMatch
+from triage.reputation import VirusTotal
 from triage.signals import NOTE, TOWARD_ALLOW, TOWARD_BLOCK, Signal
 from triage.sources import Source, SourceResult
 from triage.state import STATE_RE, TriageState
@@ -137,6 +138,27 @@ def test_evidence_summary_says_how_many_checks_failed(failures: list[str], expec
     report = render.comment_markdown(item, [], None, None, [])
     assert expected in report
     assert ("#### Checks that failed" in report) is bool(failures)
+
+
+def test_a_feed_that_could_not_be_checked_counts_as_a_failed_check() -> None:
+    item = allowed_but_published()
+    item.sources.append(SourceResult(Source("https://feeds.example/quiet.txt", "quiet_feed", "malicious", False), [], error="HTTP 429"))
+    item.failures = ["Tranco: fictional"]
+    report = render.comment_markdown(item, [], None, None, [])
+    assert "reputation and live site (2 checks failed)</summary>" in report
+    assert "Could not check: quiet_feed (HTTP 429)" in report
+
+
+def test_scanner_line_only_cites_a_virustotal_lookup_the_report_has() -> None:
+    item = allowed_but_published()
+    item.materials = [Material("scanner", "https://scan.example/result/shop.example", "comment #9", outcome="not fetched")]
+    without = render.comment_markdown(item, [], None, None, [])
+    assert "- Scanner pages, which the bot does not fetch. This run has no VirusTotal lookup of its own: `https://scan.example/result/shop.example`" in without
+    assert "is the scanner evidence in this report" not in without
+    item.virustotal = [VirusTotal("shop.example", True, total=92, last_analysis=date(2031, 4, 10))]
+    assert "not fetched because the bot's own VirusTotal lookup is the scanner evidence in this report: `https://scan.example/" in render.comment_markdown(item, [], None, None, [])
+    item.virustotal = [VirusTotal("shop.example", False, error="HTTP 500")]
+    assert "This run has no VirusTotal lookup of its own" in render.comment_markdown(item, [], None, None, [])
 
 
 def test_history_and_labels_are_collapsed_and_a_single_run_shows_no_history() -> None:
