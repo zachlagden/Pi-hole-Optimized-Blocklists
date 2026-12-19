@@ -1,0 +1,183 @@
+from datetime import date
+
+import pytest
+
+from triage import ai_review, observations, render, verdict
+from triage.coverage import build_coverage
+from triage.evidence import Evidence
+from triage.github_api import MARKER
+from triage.issue_form import IssueRequest
+from triage.listparse import Entry
+from triage.live import NON_PUBLIC_DESTINATION
+from triage.materials import Material
+from triage.published import Published, PublishedList
+from triage.repo_state import RepoMatch
+from triage.signals import NOTE, TOWARD_ALLOW, TOWARD_BLOCK, Signal
+from triage.sources import Source, SourceResult
+from triage.state import STATE_RE, TriageState
+
+SUMMARY = (
+    "Fixed but not published yet: shop.example is already allowed by whitelist.txt, but it is still in all_domains.txt "
+    "in the lists published on 2031-04-06. It leaves at the next weekly build."
+)
+NEXT_STEP = "Reply that the entry leaves at the next weekly build, and close."
+
+
+def feed(name: str, *domains: str) -> SourceResult:
+    return SourceResult(Source(f"https://feeds.example/{name}.txt", name, "malicious", False), [Entry(domain, False) for domain in domains])
+
+
+def allowed_but_published(kind: str = "allow") -> Evidence:
+    request = IssueRequest(7, kind, "Acme shop", "alex-example", "", "shop.example", "shop.example", category="advertising")
+    item = Evidence(request, "shop.example", "shop.example")
+    item.sources = [feed("noisy_feed", "shop.example")]
+    item.whitelist = [RepoMatch("whitelist.txt", 40, "shop.example", "exact")] if kind == "allow" else []
+    item.coverage = build_coverage("shop.example", item.sources, [], item.whitelist)
+    item.published = Published([PublishedList("all_domains.txt", {"shop.example"}, "2031-04-06"), PublishedList("nsfw.txt", set(), "2031-04-06")])
+    return item
+
+
+def positions(report: str, *needles: str) -> list[int]:
+    found = [report.find(needle) for needle in needles]
+    assert -1 not in found, [needle for needle, at in zip(needles, found) if at == -1]
+    return found
+
+
+def test_report_leads_with_the_verdict_then_the_ai_view_then_collapsed_evidence() -> None:
+    item = allowed_but_published()
+    signals = [Signal(NOTE, "Only one source blocks it: noisy_feed"), Signal(TOWARD_ALLOW, "shop.example has been registered since 2000-05-29")]
+    review = ai_review.Review(recommendation="decline", confidence="high", observations=observations.collect(item, date(2031, 4, 11)))
+    state = TriageState(domain="shop.example")
+    report = render.comment_markdown(item, signals, None, review, [], ["2031-04-11: first triage, with no AI view."], state.to_marker())
+    lines = report.splitlines()
+    assert lines[0] == MARKER and lines[1] == "## Triage report: `shop.example`"
+    assert lines[3:6] == [
+        "- **Request:** allow `shop.example` (false positive report)",
+        f"- **Listing status:** {SUMMARY}",
+        f"- **Suggested next step:** {NEXT_STEP}",
+    ]
+    order = positions(report, "**Request:**", "**Listing status:**", "**Suggested next step:**", "**Signals that decide it**",
+                      "### AI view (", "<details>", "#### This repository", "#### Upstream sources", "#### Reputation", "#### Live site", "<sub>")
+    assert order == sorted(order)
+    assert report.index("- Points to allow: shop.example has been registered") < report.index("- Note: Only one source blocks it")
+    assert STATE_RE.search(lines[-1]) and lines[-2].startswith("<sub>This report collects evidence for the maintainer and changes no list.")
+
+
+def test_listing_summary_is_stated_once_outside_the_ai_view() -> None:
+    item = allowed_but_published()
+    report = render.comment_markdown(item, [], None, None, [])
+    assert report.count(SUMMARY) == 1 and report.count("Suggested next step") == 1
+    evidence_block = report[report.index("<details>"):]
+    assert "Listing status" not in evidence_block and SUMMARY not in evidence_block
+    assert "- Already allowed by `whitelist.txt` line 40: `shop.example` (exact)" in evidence_block
+
+
+def test_block_request_names_the_host_and_category_and_keeps_the_corroboration_line() -> None:
+    item = allowed_but_published("block")
+    report = render.comment_markdown(item, [], (False, "no automated multi-engine or threat-intel corroboration"), None, [])
+    assert "- **Request:** block `shop.example` as advertising" in report
+    assert "**Automated block corroboration:** not met. no automated multi-engine or threat-intel corroboration" in report
+    assert report.index("**Automated block corroboration:**") < report.index("<details>")
+
+
+def test_at_most_four_signals_decide_and_the_rest_are_kept_in_the_evidence() -> None:
+    signals = [
+        Signal(NOTE, "first note"), Signal(TOWARD_ALLOW, "first allow"), Signal(NOTE, "second note"),
+        Signal(TOWARD_BLOCK, "first block"), Signal(TOWARD_ALLOW, "second allow"), Signal(NOTE, "third note"),
+    ]
+    found = verdict.build(allowed_but_published(), signals)
+    assert [signal.text for signal in found.deciding] == ["first allow", "first block", "second allow", "first note"]
+    assert [signal.text for signal in found.others] == ["second note", "third note"]
+    report = render.comment_markdown(allowed_but_published(), signals, None, None, [])
+    head, evidence_block = report.split("<details>", 1)
+    assert "- Note: first note" in head and "second note" not in head
+    assert "#### Other signals\n\n- Note: second note\n- Note: third note\n" in evidence_block
+    assert all(report.count(signal.text) == 1 for signal in signals)
+    few = render.comment_markdown(allowed_but_published(), signals[:2], None, None, [])
+    assert "Other signals" not in few
+    assert "- No strong signals either way" in render.comment_markdown(allowed_but_published(), [], None, None, [])
+
+
+def test_details_blocks_have_the_blank_lines_github_needs() -> None:
+    item = allowed_but_published()
+    item.failures = ["screenshot: browser time budget exhausted"]
+    item.materials = [Material("corroboration", "https://docs.example/guide", "issue body", 200, text="Acme guide text", inspected=True, outcome="inspected")]
+    history = ["2031-04-10: first triage, with no AI view.", "2031-04-11: re-run after a manual request, with no AI view."]
+    lines = render.comment_markdown(item, [], None, None, ["impact: low: advisory impact estimate"], history, TriageState().to_marker()).splitlines()
+    opens = [index for index, line in enumerate(lines) if line == "<details>"]
+    closes = [index for index, line in enumerate(lines) if line == "</details>"]
+    assert len(opens) == len(closes) == 3 and all(start < end for start, end in zip(opens, closes))
+    for start in opens:
+        assert lines[start - 1] == "" and lines[start + 1].startswith("<summary>") and lines[start + 1].endswith("</summary>") and lines[start + 2] == ""
+    for end in closes:
+        assert lines[end - 1] == "" and lines[end + 1] == ""
+    assert [lines[start + 1] for start in opens] == [
+        "<summary>Evidence: this repository, upstream sources, reputation and live site (1 check failed)</summary>",
+        "<summary>Referenced materials (1 link)</summary>",
+        "<summary>Triage history (2 runs)</summary>",
+    ]
+    assert lines[closes[-1] + 2].startswith("<sub>") and len(lines) == closes[-1] + 4
+    assert not any(line.startswith(("### ", "## ")) for line in lines[opens[0]:])
+
+
+@pytest.mark.parametrize("failures,expected", [
+    ([], "reputation and live site</summary>"),
+    (["Tranco: fictional"], "reputation and live site (1 check failed)</summary>"),
+    (["Tranco: fictional", "RDAP: fictional"], "reputation and live site (2 checks failed)</summary>"),
+])
+def test_evidence_summary_says_how_many_checks_failed(failures: list[str], expected: str) -> None:
+    item = allowed_but_published()
+    item.failures = failures
+    report = render.comment_markdown(item, [], None, None, [])
+    assert expected in report
+    assert ("#### Checks that failed" in report) is bool(failures)
+
+
+def test_history_and_labels_are_collapsed_and_a_single_run_shows_no_history() -> None:
+    item = allowed_but_published()
+    single = render.comment_markdown(item, [], None, None, [], ["2031-04-11: first triage, with no AI view."])
+    assert "Triage history" not in single and "first triage" not in single
+    labelled = render.comment_markdown(item, [], None, None, ["impact: low: advisory impact estimate"], ["2031-04-11: first triage, with no AI view."])
+    assert "<summary>Labels set by the AI in this run</summary>" in labelled and "- impact: low: advisory impact estimate" in labelled
+    both = render.comment_markdown(item, [], None, None, ["needs info: fictional"], ["2031-04-10: first triage, with no AI view.", "2031-04-11: re-run after a manual request, with no AI view."])
+    assert both.index("<summary>Triage history (2 runs)</summary>") < both.index("- 2031-04-10: first triage") < both.index("#### Labels set by the AI")
+
+
+def test_links_that_cannot_help_the_reader_are_left_out() -> None:
+    item = allowed_but_published()
+    item.request.body = "See https://router.example/admin/lists?id=21 and https://shop.example/checkout and https://docs.example/guide"
+    item.materials = [
+        Material("corroboration", "https://router.example/admin/lists?id=21", "issue body", error=NON_PUBLIC_DESTINATION, outcome="unavailable"),
+        Material("link", "https://shop.example/checkout", "issue body"),
+        Material("link", "https://github.com/Acme/other/issues/24", "comment #10"),
+        Material("corroboration", "https://docs.example/guide", "issue body", 200, error="response exceeds byte or time limit", outcome="unavailable"),
+    ]
+    report = render.comment_markdown(item, [], None, None, [])
+    assert "router.example" not in report and "shop.example/checkout" not in report and "non-public" not in report
+    assert "<summary>Referenced materials (2 links)</summary>" in report
+    assert "- `https://github.com/Acme/other/issues/24` (comment 10): not read, because it is an issue in another repository" in report
+    assert "- `https://docs.example/guide` (issue body): not read (response exceeds byte or time limit)" in report
+    facts = {observation.id: observation for observation in observations.collect(item, date(2031, 4, 11))}
+    assert "router.example" in facts["material.0"].fact and facts["material.0"].public_fact() == ""
+    assert facts["material.3"].public_fact() != ""
+    assert not any(observation.id.startswith("link.") for observation in facts.values())
+    only_hidden = allowed_but_published()
+    only_hidden.materials = item.materials[:2]
+    assert "Referenced materials" not in render.comment_markdown(only_hidden, [], None, None, [])
+
+
+def test_quoted_file_lines_keep_their_pipes_in_a_code_span() -> None:
+    item = allowed_but_published()
+    item.materials = [
+        Material("corroboration", "https://github.com/Acme/lists/blob/abc1234567/blocklists.conf", "issue body", 200, inspected=True, outcome="inspected",
+                 text="Linked line 55 of blocklists.conf at abc1234567 reads: https://feeds.example/noisy.txt / noisy_feed / malicious.",
+                 quote_lead="line 55 of blocklists.conf at abc1234567", quote=("https://feeds.example/noisy.txt|noisy_feed|malicious",)),
+        Material("corroboration", "https://github.com/Acme/lists/blob/abc1234567/custom.txt", "comment #9", 200, inspected=True, outcome="inspected",
+                 text="Linked lines 3 to 7 of custom.txt at abc1234567.", quote_lead="lines 3 to 7 of custom.txt at abc1234567",
+                 quote=("a.example", "b`.example", "c.example", "d.example", "e.example")),
+    ]
+    report = render.comment_markdown(item, [], None, None, [])
+    assert ("- `https://github.com/Acme/lists/blob/abc1234567/blocklists.conf` (issue body): line 55 of blocklists.conf at abc1234567 reads "
+            "`https://feeds.example/noisy.txt|noisy_feed|malicious`") in report
+    assert " / noisy_feed / " not in report
+    assert "(comment 9): lines 3 to 7 of custom.txt at abc1234567 read `a.example` and `b.example` and `c.example`, and 2 more lines" in report

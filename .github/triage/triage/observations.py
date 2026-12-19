@@ -7,7 +7,7 @@ from triage.email_reply import is_notification_url
 from triage.evidence import Evidence
 from triage.issue_form import NO_RESPONSE, domain_source_text, parse_sections
 from triage.listing import listing_status
-from triage.live import URL_RE, content_outcome
+from triage.live import NON_PUBLIC_DESTINATION, URL_RE, content_outcome
 from triage.page_hosts import describe as describe_page
 from triage.policy import MIN_REPUTABLE_VT_HITS, SHARED_PATH_HOSTS, THREAT_INTEL_SOURCES
 from triage.publication_safety import public_text, safe_data, trim_sentences
@@ -213,7 +213,7 @@ def collect(
         add(f"material.{index}", "bot_measurement", source,
             f"Submitted {getattr(material, 'kind', 'link')} {url}: outcome {outcome}; status {status}; "
             f"{'content supplied to model' if image or text else 'uninspected content'}. {note} "
-            f"Collection limitation: {error or 'none'}.")
+            f"Collection limitation: {error or 'none'}.", publishable=error != NON_PUBLIC_DESTINATION)
         if text:
             add(f"material.text.{index}", "fetched_corroboration", f"{source}: {url}", f"Fetched source supplied: {text}",
                 public=f"Fetched source, unverified: {text}")
