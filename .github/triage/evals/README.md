@@ -63,7 +63,7 @@ A run that names only some sets merges into an existing `results/<name>.json`.
 | Model's own recommendation: exact, acceptable, wrong | 16, 6, 5 | 19 to 21, 6, 0 to 2 (4 runs) | 20, 6, 1 (5 runs) | 20, 6, 1 (1 run) |
 | Published recommendation: exact, acceptable, wrong | 7, 8, 12 | 11, 8, 8 | 11, 8, 8 | 11, 8, 8 |
 | Refusals and failed calls | 0 | 0 | 0 | 0 |
-| Review tokens for 27 cases, input and output | 286,814 and 41,425 | 342,843 and about 11,900 | 342,843 and about 20,900 | 342,843 and 32,127 |
+| Review tokens for 27 cases, input and output | 286,814 and 41,425 | 342,843 and about 11,900 | 342,843 and about 20,800 | 342,843 and 32,127 |
 | Review cost for 27 cases | $0.049 | $0.040 | $0.045 | $0.050 |
 
 The review stays at `medium` because `low` answered "needs info" on the ad-serving host in #35 in two runs of four, where `medium` and `high` said block every time. The other calls score the same at `low` and `medium`: classification 71 of 71, titles 54 or 55 of 71, usefulness 12 of 12, audience 9 of 9, extraction 6 of 6 and the weekly review 8 of 8 in three runs.
