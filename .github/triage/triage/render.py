@@ -2,12 +2,17 @@ import re
 
 from triage.ai_review import MODEL_NAME, UNAVAILABLE_NOTICE, Review, for_publication
 from triage.evidence import Evidence
+from triage.listing import listing_status
+from triage.listparse import entry_blocks
+from triage.page_hosts import describe as describe_page
 from triage.observations import probe_name
 from triage.live import cloaking_outcome
 from triage.publication_safety import trim_sentences
 from triage.github_api import MARKER
 from triage.signals import NOTE, TOWARD_ALLOW, TOWARD_BLOCK, Signal
 from triage.signals import provider_flags as _provider_flags
+from triage.signals import registered_on
+from triage.wayback import describe as describe_archive
 
 LEAN_LABEL = {TOWARD_BLOCK: "Points to block", TOWARD_ALLOW: "Points to allow", NOTE: "Note"}
 UNSAFE_MD_RE = re.compile(r"[<>`|\[\]]")
@@ -29,13 +34,53 @@ def repo_lines(evidence: Evidence) -> list[str]:
 
 def coverage_lines(evidence: Evidence) -> list[str]:
     lines = []
-    for coverage in (evidence.coverage, evidence.apex_coverage):
+    hops = set(evidence.cname_hops)
+    for coverage in (evidence.coverage, evidence.apex_coverage, *evidence.cname_coverage):
         if coverage is None:
             continue
-        lists = ", ".join(f"`{name}`" for name in coverage.blocked_in) or "none"
+        lists = ", ".join(f"`{name}`" for name in coverage.blocked_in) or "no list"
         suffix = " (whitelisted, so removed at build)" if coverage.whitelisted and any(coverage.by_list.values()) else ""
-        lines.append(f"`{coverage.domain}` would be in: {lists}{suffix}")
+        label = "CNAME target " if coverage.domain in hops else ""
+        lines.append(f"Next build, from today's feeds and custom lists: {label}`{coverage.domain}` would be in {lists}{suffix}")
     return lines
+
+
+def cname_lines(evidence: Evidence) -> list[str]:
+    chain = evidence.cname
+    if chain is None:
+        return []
+    if chain.error:
+        return [f"CNAME chain: not checked ({safe(chain.error, 80)})"]
+    if not chain.hops:
+        return []
+    return ["CNAME chain: " + " → ".join(f"`{name}`" for name in chain.names) + ". Pi-hole blocks a host when any name in its chain is blocked"]
+
+
+def published_lines(evidence: Evidence) -> list[str]:
+    published = evidence.published
+    if published is None:
+        return []
+    checked = [item for item in published.lists if not item.error]
+    built = f" (built {published.built})" if published.built else ""
+    lines = []
+    for domain in dict.fromkeys([evidence.domain, evidence.apex, *evidence.cname_hops]):
+        found = ", ".join(f"`{name}`" for name in published.lists_with(domain))
+        if found:
+            lines.append(f"Published lists{built}: `{domain}` is in {found}")
+        elif checked:
+            lines.append(f"Published lists{built}: `{domain}` is not in " + ", ".join(f"`{item.name}`" for item in checked))
+    for item in published.failed:
+        lines.append(f"Published `{item.name}` could not be checked ({safe(item.error or '', 80)}), so whether it holds the domain is unknown")
+    return lines
+
+
+def listing_lines(evidence: Evidence) -> list[str]:
+    status = listing_status(evidence)
+    return [f"Listing status: {safe(status.summary, 600)}"] if status else []
+
+
+def repository_lines(evidence: Evidence) -> list[str]:
+    return listing_lines(evidence) + repo_lines(evidence) + cname_lines(evidence) + coverage_lines(evidence) + published_lines(evidence)
 
 
 def source_rows(evidence: Evidence) -> list[str]:
@@ -43,7 +88,10 @@ def source_rows(evidence: Evidence) -> list[str]:
     for result in evidence.listing_sources:
         for entry in result.entries:
             form = f"`||{entry.domain}^` (with subdomains)" if entry.subdomains else f"`{entry.domain}`"
-            effect = "blocks it" if result.blocks(evidence.domain) else "blocks that host only"
+            hop = next((hop for hop in evidence.cname_hops if entry_blocks(entry, hop)), None)
+            effect = "blocks it" if result.blocks(evidence.domain) else (
+                f"blocks CNAME target `{hop}`, so Pi-hole blocks it" if hop else "blocks that host only"
+            )
             rows.append(f"| {result.source.name} | {result.source.category} | {form} | {effect} |")
     return rows
 
@@ -76,6 +124,8 @@ def registration_lines(evidence: Evidence) -> list[str]:
         lines = [f"`{evidence.apex}` registered {created or 'unknown'}, registrar {safe(registrar) or 'unknown'}"]
     if reg and reg.nameservers:
         lines.append("Nameservers: " + ", ".join(f"`{ns}`" for ns in reg.nameservers))
+    if evidence.archive:
+        lines.append(safe(describe_archive(evidence.archive, None if evidence.platform else registered_on(evidence)), 600).rstrip("."))
     rank = evidence.tranco_rank or evidence.apex_tranco_rank
     lines.append(f"Tranco rank: {rank:,}" if rank else "Tranco rank: not in the top 1M")
     return lines
@@ -107,6 +157,7 @@ def live_lines(evidence: Evidence) -> list[str]:
         if fetch.script_redirects:
             targets = ", ".join(f"`{safe(url, 120)}`" for url in fetch.script_redirects)
             lines.append(f"Its script sends the browser on to {targets}")
+    lines += [safe(describe_page(page, evidence.domain), 600) for page in evidence.page_references]
     if evidence.capture:
         capture = evidence.capture
         outcome = getattr(capture, "outcome", "") or ("failed" if capture.error else "captured")
@@ -135,7 +186,7 @@ def material_lines(evidence: Evidence) -> list[str]:
 
 def facts_text(evidence: Evidence, signals: list[Signal], bar: tuple[bool, str] | None) -> str:
     sections = [
-        ("Repository", repo_lines(evidence) + coverage_lines(evidence)),
+        ("Repository", repository_lines(evidence)),
         ("Upstream sources that list it or a parent", [row.strip("| ").replace(" | ", ", ") for row in source_rows(evidence)] or ["none"]),
         ("Reputation", virustotal_lines(evidence) + registration_lines(evidence)),
         ("Live site", live_lines(evidence)),
@@ -206,7 +257,7 @@ def comment_markdown(
     if bar is not None:
         lines += [f"**Automated block corroboration:** {'met' if bar[0] else 'not met'}. {safe(bar[1], 600)}", ""]
     lines += _review_block(review)
-    lines += _section("This repository", repo_lines(evidence) + coverage_lines(evidence))
+    lines += _section("This repository", repository_lines(evidence))
     lines += ["### Upstream sources", ""]
     if rows:
         lines += ["| Source | Category | Entry | Effect on this domain |", "|---|---|---|---|"] + rows + [""]
@@ -221,7 +272,7 @@ def comment_markdown(
         lines += _section("Referenced materials (source claims remain unverified)", material_lines(evidence))
     if evidence.failures:
         lines += _section("Checks that failed", [safe(f, 200) for f in evidence.failures])
-    lines += ["<sub>Generated by the issue-triage workflow. Upstream results reflect today's feeds, not last Sunday's build. "
+    lines += ["<sub>Generated by the issue-triage workflow. Upstream results reflect today's feeds, and the published-list lines reflect the last weekly build. "
               "It runs again when the issue is edited or someone adds useful information.</sub>"]
     if state_marker:
         lines.append(state_marker)

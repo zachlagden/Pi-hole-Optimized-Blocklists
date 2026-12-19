@@ -58,6 +58,28 @@ SHARED_PATH_HOSTS = {
     "onedrive.live.com": "OneDrive",
 }
 
+SCANNER_GUI_HOSTS = {
+    "virustotal.com",
+    "safeweb.norton.com",
+    "gridinsoft.com",
+    "urlscan.io",
+    "sitecheck.sucuri.net",
+    "transparencyreport.google.com",
+    "urlvoid.com",
+    "scamadviser.com",
+    "talosintelligence.com",
+    "sitesafety.trendmicro.com",
+}
+
+NOT_EXAMPLE_PAGE_HOSTS = {
+    "github.com",
+    "githubusercontent.com",
+    "lists.zachlagden.uk",
+    "rdap.org",
+    "rdap.verisign.com",
+    "web.archive.org",
+}
+
 PLATFORM_ALLOW_EXCEPTIONS = {
     "myaddr.io": "addr.tools dynamic DNS, allowed for every user deliberately, #84",
     "myaddr.tools": "addr.tools dynamic DNS, allowed for every user deliberately, #84",
@@ -73,6 +95,7 @@ SCORECARD_ALERT = 3
 WEEKLY_FALSE_POSITIVE_MIN = 2
 RAISE_REPUTABLE_HITS = 1
 YOUNG_DOMAIN_DAYS = 90
+REREGISTERED_WITHIN_DAYS = 5 * 365
 TYPOSQUAT_POOL = 10_000
 
 RULES_FOR_REVIEWERS = """\

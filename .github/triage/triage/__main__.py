@@ -8,7 +8,10 @@ from functools import partial
 from pathlib import Path
 from typing import TypeVar
 
-from triage import ai_review, command_runner, lint, live, render, reputation, rerun, scheduled, screenshot, signals, titles
+from triage import (
+    ai_review, command_runner, dns_chain, lint, live, page_hosts, published, render, reputation, rerun, scheduled,
+    screenshot, signals, titles, wayback,
+)
 from triage.coverage import build_coverage
 from triage.discord import Discord, ai_failure_field, plain_embed, triage_embed
 from triage.domains import registrable, self_and_parents, shared_platform
@@ -40,7 +43,9 @@ def gather_repo_and_sources(evidence: Evidence, repo_root: Path) -> None:
     domain, apex = evidence.domain, evidence.apex
     evidence.custom = custom_matches(repo_root, domain)
     evidence.whitelist = whitelist_matches(repo_root, domain)
-    targets = set(self_and_parents(domain)) | {apex}
+    evidence.cname = attempt(evidence, "CNAME chain", lambda: dns_chain.resolve_host(domain), None)
+    hops = evidence.cname_hops
+    targets = set(self_and_parents(domain)) | {apex} | {name for hop in hops for name in self_and_parents(hop)}
     sources = load_sources(repo_root)
     evidence.sources = attempt(evidence, "source scan", lambda: scan_sources(sources, targets), [])
     evidence.coverage = build_coverage(domain, evidence.sources, evidence.custom, evidence.whitelist)
@@ -48,6 +53,10 @@ def gather_repo_and_sources(evidence: Evidence, repo_root: Path) -> None:
         evidence.apex_coverage = build_coverage(
             apex, evidence.sources, custom_matches(repo_root, apex), whitelist_matches(repo_root, apex)
         )
+    evidence.cname_coverage = [
+        build_coverage(hop, evidence.sources, custom_matches(repo_root, hop), whitelist_matches(repo_root, hop)) for hop in hops
+    ]
+    evidence.published = attempt(evidence, "published lists", lambda: published.search_published({domain, apex, *hops}), None)
 
 
 def gather_reputation(evidence: Evidence, vt_key: str | None) -> None:
@@ -57,6 +66,7 @@ def gather_reputation(evidence: Evidence, vt_key: str | None) -> None:
         evidence.virustotal = [vt for vt in records if vt is not None]
     if not evidence.platform:
         evidence.registration = attempt(evidence, "RDAP", lambda: reputation.registration(evidence.apex), None)
+        evidence.archive = attempt(evidence, "Wayback Machine", lambda: wayback.history(evidence.apex), None)
     ranks: dict[str, int] = attempt(evidence, "Tranco", lambda: reputation.tranco_ranks(CACHE_DIR / "tranco"), {})
     evidence.tranco_rank = ranks.get(evidence.domain)
     evidence.apex_tranco_rank = ranks.get(evidence.apex)
@@ -72,6 +82,8 @@ def gather_live(evidence: Evidence, take_screenshot: bool) -> None:
     texts = [request.raw_domain, request.evidence, request.details, request.body] + [c.body for c in request.thread]
     urls = live.quoted_urls("\n".join(texts), evidence.domain, limit=5)
     evidence.quoted_fetches = [attempt(evidence, f"fetch {url}", partial(live.fetch_url, url, "desktop"), live.Fetch("desktop", url)) for url in urls]
+    if request.kind == "allow":
+        evidence.page_references = attempt(evidence, "example pages", lambda: page_hosts.check_pages(request, evidence.domain), [])
     live_quoted = next((f.chain[0] for f in evidence.quoted_fetches if f.status and f.status < 400), None)
     if take_screenshot and evidence.addresses:
         evidence.capture = attempt(evidence, "screenshot", lambda: screenshot.capture(evidence.domain, live_quoted), None)

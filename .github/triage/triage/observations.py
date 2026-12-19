@@ -6,10 +6,13 @@ from urllib.parse import urlsplit
 from triage.email_reply import is_notification_url
 from triage.evidence import Evidence
 from triage.issue_form import NO_RESPONSE, parse_sections
+from triage.listing import listing_status
 from triage.live import URL_RE, content_outcome
+from triage.page_hosts import describe as describe_page
 from triage.policy import MIN_REPUTABLE_VT_HITS, SHARED_PATH_HOSTS, THREAT_INTEL_SOURCES
 from triage.publication_safety import public_text, safe_data, trim_sentences
-from triage.signals import provider_flags
+from triage.signals import provider_flags, registered_on
+from triage.wayback import describe as describe_archive
 
 ObservationKind = Literal["bot_measurement", "reporter_claim", "website_text", "fetched_corroboration"]
 PUBLIC_ATTRIBUTION = {
@@ -87,6 +90,34 @@ def collect(
             support = ("block",) if result.source.name in THREAT_INTEL_SOURCES else ()
             add(f"feed.{index}", "bot_measurement", result.source.name,
                 f"{result.source.name} lists an entry blocking {evidence.domain}.", support)
+    for index, item in enumerate(evidence.published.lists if evidence.published else ()):
+        built = f" (built {item.built})" if item.built else ""
+        if item.error:
+            fact = f"Published {item.name} could not be checked ({item.error}); whether it holds the host is unknown, not absent."
+        elif item.found:
+            fact = f"Published {item.name}{built} contains " + ", ".join(sorted(item.found)) + "."
+        else:
+            fact = f"Published {item.name}{built} does not contain {evidence.domain}."
+        add(f"published.{index}", "bot_measurement", "published list download", fact)
+    if listing := listing_status(evidence):
+        add("listing.status", "bot_measurement", "feed scan and published list check", listing.summary,
+            ("decline",) if listing.handled else ())
+    if evidence.cname and evidence.cname.error:
+        add("cname.chain", "bot_measurement", "DNS lookup of the CNAME chain", f"CNAME chain not checked: {evidence.cname.error}.")
+    elif evidence.cname and evidence.cname.hops:
+        add("cname.chain", "bot_measurement", "DNS lookup of the CNAME chain",
+            f"CNAME chain: {evidence.cname.arrow}. Pi-hole blocks a host when any name in its CNAME chain is blocked.")
+    for index, hop in enumerate(evidence.cname_coverage):
+        if hop.blocked_in:
+            fact = f"CNAME target {hop.domain} is listed by {', '.join(hop.sources)}; the next build would put it in {', '.join(hop.blocked_in)}."
+        elif hop.whitelisted:
+            fact = f"CNAME target {hop.domain} is allowed by whitelist.txt, so the build keeps it out of every list."
+        else:
+            fact = f"CNAME target {hop.domain} is on no feed or custom list."
+        add(f"cname.hop.{index}", "bot_measurement", "feed scan of the CNAME chain", fact)
+    for index, page in enumerate(evidence.page_references):
+        add(f"page.{index}", "bot_measurement", "hostnames on the reporter's example page, resolved by the bot",
+            describe_page(page, evidence.domain))
     for index, vt in enumerate(evidence.virustotal):
         if vt.error or not vt.found:
             fact = f"VirusTotal lookup for {vt.domain}: {vt.error or 'no record'}."
@@ -108,6 +139,9 @@ def collect(
     elif evidence.platform:
         add("registration.platform", "bot_measurement", "domain classification",
             f"Registration data describes shared platform {evidence.platform}, not this site's age.")
+    if evidence.archive:
+        add("history.wayback", "bot_measurement", "Wayback Machine capture index",
+            describe_archive(evidence.archive, None if evidence.platform else registered_on(evidence)))
     rank = evidence.tranco_rank or evidence.apex_tranco_rank
     add("rank", "bot_measurement", "Tranco", f"Recorded rank: {rank:,}." if rank else "Not in the top 1M.",
         public=f"Tranco rank: {rank:,}." if rank else "Not in the Tranco top 1M.")
