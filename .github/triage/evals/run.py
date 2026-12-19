@@ -54,7 +54,7 @@ def install(efforts: dict[str, str]) -> None:
         return _Client(real_client(api_key, timeout))
 
     def call_json(label: str, system: str, content: Any, schema: dict[str, object], api_key: str, effort: Any, max_tokens: int, **kwargs: Any) -> dict[str, Any]:
-        used = efforts.get(label, efforts.get("small", effort) if label != "review" else effort)
+        used: Any = efforts.get(label, efforts.get("small", effort) if label != "review" else effort)
         calls.last = {}
         record: dict[str, Any] = {"label": label, "effort": used}
         try:
@@ -76,7 +76,9 @@ def install(efforts: dict[str, str]) -> None:
             for item in real_collect(*args, **kwargs)
         ]
 
-    ai_review._client, ai_review._call_json, ai_review.collect = client, call_json, collect
+    setattr(ai_review, "_client", client)
+    setattr(ai_review, "_call_json", call_json)
+    setattr(ai_review, "collect", collect)
 
 
 def last_call() -> dict[str, Any]:

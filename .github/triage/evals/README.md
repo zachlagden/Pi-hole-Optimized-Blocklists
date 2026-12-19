@@ -19,9 +19,9 @@ Each review case scores two answers. `raw` is the recommendation the model retur
 
 - The issue is read as it was filed: its first title, its type label and no comments.
 - `custom/`, `whitelist.txt` and `blocklists.conf` come from the last commit on `main` before the issue was opened, so the repository has not yet been changed for it.
-- The published-list check is set to unknown where the maintainer changed a list, because today's published lists already hold his change. It runs live where he changed nothing.
+- The published-list check is set to unknown, because today's published lists hold the maintainer's change or reflect feeds as they are now. It runs live only for the two cases where no feed listed the host when he looked (`"published": "live"` in `cases.json`).
 - There is no VirusTotal key on a developer machine. Where the bot's report on the issue quotes VirusTotal figures, the snapshot copies them, and the model sees them with the source "figures copied from the bot's earlier report on this issue".
-- Feeds drift. Where the bot's report has an "Upstream sources" table, the snapshot uses that table instead of today's scan. A case filed before the bot existed can name its feeds in `cases.json`. `snapshots/index.json` records what today's scan found and what the snapshot used.
+- Feeds drift, and feed URLs in an old `blocklists.conf` die. Where the bot's report has an "Upstream sources" table, the snapshot uses that table instead of today's scan and drops today's download errors. A case filed before the bot existed names its feeds in `cases.json`. `snapshots/index.json` records what today's scan found and what the snapshot used.
 - DNS, HTTP probes, the browser capture, RDAP and the Wayback Machine are read live on the day of the snapshot.
 
 ## Run it

@@ -29,4 +29,4 @@ __pycache__/
 triage-output/
 
 # Triage eval snapshots (frozen evidence, collected locally)
-.github/triage/evals/snapshots/
+.github/triage/evals/snapshots
