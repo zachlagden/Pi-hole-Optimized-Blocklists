@@ -1,207 +1,150 @@
 # CLAUDE.md
 
-This file provides context to Claude Code (claude.ai/code) when working with this repository.
+Instructions for Claude Code sessions working in this repository.
 
-## Project Overview
+## What this project is
 
-Pre-optimized, deduplicated blocklists for Pi-hole. Lists are built weekly from the upstream sources in `blocklists.conf` using the [Pi-hole-Blocklist-Optimizer](https://github.com/zachlagden/Pi-hole-Blocklist-Optimizer) Rust binary, then committed and served via GitHub + Git LFS.
+Deduplicated blocklists for Pi-hole, rebuilt once a week. The build downloads the upstream feeds named in `blocklists.conf`, runs the [Pi-hole-Blocklist-Optimizer](https://github.com/zachlagden/Pi-hole-Blocklist-Optimizer) Rust binary over them, removes every host that `whitelist.txt` allows, and commits the result to `lists/`. Users point Pi-hole at the files in `lists/`, which Git LFS stores.
 
-## How It Works
+People open issues to ask for a host to be blocked or to report a false positive. A bot, the Python package in `.github/triage`, collects evidence on each issue, and the maintainer decides with a one-line command.
 
-A GitHub Actions workflow (`.github/workflows/update-blocklists.yml`) runs every Sunday at midnight UTC:
+## Layout
 
-1. Downloads the `pihole-optimizer` release pinned in `.github/optimizer-pin` and checks its SHA-256
-2. Runs it against `blocklists.conf` (source URLs) and `whitelist.txt` (false-positive exclusions)
-3. Produces deduplicated, categorized blocklists in `pihole_blocklists_prod/`
-4. Copies changed files into `lists/`, updates README statistics, and commits
+| Path | What it holds |
+|---|---|
+| `blocklists.conf` | The upstream feeds, one `url\|name\|category` line each, with `\|abp` on feeds in Adblock format |
+| `whitelist.txt` | Hosts the build removes from every list. A bare domain also allows its subdomains, `*.domain` allows only the subdomains, and `/regex/` is a regular expression |
+| `custom/<category>.txt` | Hosts this project blocks itself, in `malicious`, `advertising`, `tracking`, `suspicious` and `nsfw`. `blocklists.conf` names these five files as feeds |
+| `lists/` | Build output, stored as Git LFS pointers: `all_domains.txt`, `advertising.txt`, `tracking.txt`, `malicious.txt`, `suspicious.txt`, `comprehensive.txt`, `nsfw.txt` and `nsfw_abp.txt`. `all_domains.txt` leaves out the two NSFW lists |
+| `.github/triage/` | The bot, a uv project on Python 3.12: code in `triage/`, offline tests in `tests/`, the prompt evals in `evals/`, and `feed-stats.json`, which holds each feed's size at the last build |
+| `.github/optimizer-pin` | The optimizer version and SHA-256 the build downloads |
+| `.github/ISSUE_TEMPLATE/` | The four issue forms: block a domain, false positive, bug and feature |
 
-Production publishing runs only on `main`; manual dispatches must select `main`. Branch/PR validation uses the offline triage CI instead.
+The workflows in `.github/workflows/`:
 
-## Project Structure
+| Workflow | When it runs | What it does |
+|---|---|---|
+| `update-blocklists.yml` | Sundays at 00:00 UTC, or by hand on `main` | The weekly build |
+| `issue-triage.yml` | A new issue, an edit, a comment, or by hand | Triage, re-runs and the maintainer's commands |
+| `assign-issues.yml` | A new or reopened issue | Assigns it to the repository owner |
+| `triage-watch.yml` | Daily at 06:30 UTC, and on the 1st of each month | Daily, re-triages an open block request when more reputable VirusTotal engines flag it. Monthly, lists the custom entries marked for review that are clean on VirusTotal now, and counts each feed's whitelisted false positives |
+| `triage-cache.yml` | Daily, and on pushes to `main` that change the bot | Warms the Chromium, Tranco and public-suffix caches. Issue jobs only read them |
+| `pr-checks.yml` | Pull requests and pushes to `main` | The `tests`, `lists` and `generated-lists` jobs |
+| `uv-upgrade.yml` | Mondays at 05:17 UTC, or by hand | Upgrades `.github/triage/uv.lock` and opens one pull request |
 
+Where the bot's code is, under `.github/triage/triage/`:
+
+| Module | What it does |
+|---|---|
+| `__main__.py` | The command line: `issue`, `check`, `command`, `buildcheck`, `watch` and `lint` |
+| `observations.py`, `signals.py`, `listing.py` | Turn the collected evidence into the observations the model cites, the signals that point to block or allow, and the listing status |
+| `ai_review.py`, `basis.py` | Every prompt and AI call, and the check that decides what may be published |
+| `verdict.py`, `render.py`, `report_sections.py` | The report comment |
+| `commands.py`, `command_runner.py`, `repo_ops.py` | The maintainer's commands |
+| `buildcheck.py`, `fp_review.py`, `publication.py` | The weekly build's checks |
+| `titles.py`, `lint.py`, `policy.py` | Issue titles, the list checks, and the feeds, engines and thresholds the rules use |
+
+## The weekly build
+
+1. It downloads the optimizer release named in `.github/optimizer-pin` and stops if the SHA-256 differs. A new optimizer release changes nothing here until a pull request bumps both lines of that file.
+2. It runs the optimizer on `blocklists.conf` and `whitelist.txt`. The five `custom/` feeds are read at the commit the build checked out.
+3. It runs `python -m triage buildcheck`, which compares each feed with `feed-stats.json`, measures how much `all_domains.txt` changed, and looks for popular sites (Tranco top 100,000) that are newly blocked. Claude Haiku 5.5 reviews up to 15 of those that only one feed lists. The step sends a Discord summary, and pings when something needs attention.
+4. If the build is not held, it copies the changed files into `lists/`, updates the statistics in `README.md`, and pushes one commit with `GH_PAT`. The commit includes the new `feed-stats.json`.
+5. After the push, `python -m triage.publication` checks that each change a command merged is in the published lists, and edits the bot's comment on that issue to say so.
+
+The build is held when `all_domains.txt` shrinks by more than 10% and at least one feed failed to download, came back empty or lost more than half its entries. A held build changes nothing in the repository, so users keep last week's lists, and it pings Discord. A shrink of more than 10% with healthy feeds counts as upstream pruning. It pings and still publishes.
+
+The build check and the publication check cannot fail the build. A bug in either leaves a Discord message and a published build.
+
+The build runs the bot's code from `main`. Do not merge a change to `.github/triage` or the workflows in the half hour before Sunday 00:00 UTC, and do not leave `main` broken across it.
+
+## How issues are handled
+
+When an issue opens, the bot sets its type label and an impact label, rewrites its title, posts one report comment and pings Discord. The report leads with the request, the listing status (whether this project blocks the host today, and through which feeds) and the signals that point to block or allow. The AI view follows, and the evidence sits in collapsed sections. A re-run updates that one comment.
+
+A re-run happens when the issue body is edited or someone other than the owner comments, and only if the new text adds something. `/retriage` on the issue or `gh workflow run issue-triage.yml -f issue=<n>` forces one.
+
+The maintainer decides by commenting a command on the issue. A command runs only when the comment starts with `/` and comes from the repository owner. A session that uses the maintainer's GitHub login is the owner, so post a command only when he asks for that decision.
+
+| Command | What it does |
+|---|---|
+| `/block [category] [exact] [now] [domain ...]` | Appends `\|\|domain^` to `custom/<category>.txt`, or the bare domain with `exact`, then closes the issue as completed. The category defaults to the one on the issue form, then `malicious` |
+| `/allow [exact \| subdomains] [now] [domain ...]` | Adds the domain to the end of the REPORTED FALSE POSITIVES section of `whitelist.txt` and bumps that file's header, replies to the reporter, then closes the issue as completed. Plain `/allow` covers the domain and its subdomains, `exact` writes `/^domain$/`, and `subdomains` writes `*.domain` |
+| `/decline <reason>` | Posts the reason, adds the `declined` label and closes the issue as not planned |
+| `/retriage` | Runs the triage again |
+
+The domain defaults to the one the bot reviewed. A closed issue needs the domains named in the command. `now` also starts the weekly build workflow after the merge.
+
+Text on the lines after the command is the closing message. For `/allow` it becomes the reply to the reporter. Its first paragraph also becomes the comment above the new entry in the file, so write it as a short factual note about the host.
+
+`/block` and `/allow` open a pull request, merge it at once and delete the branch. Before that they run the list checks on the edited file and refuse an edit that adds a problem. They also refuse a shared platform or a host that serves many users by path, a block that conflicts with `whitelist.txt`, and an `/allow` without `exact` on a hosting platform such as `github.io`. A refusal is a comment on the issue and changes nothing.
+
+Do not handle a block request or a false positive by editing `custom/` or `whitelist.txt` in a branch. The command writes the entry, the note, the issue reference and the reporter's reply, and records the change so the next build can confirm it.
+
+Hand edits in a pull request are still right for:
+
+- A change to the feeds in `blocklists.conf`. Bump that file's header and update the Sources table in `README.md` in the same pull request. The `lists` check downloads every feed the pull request adds.
+- Removing or correcting an entry in `custom/*.txt` or `whitelist.txt`. The commands only add.
+- A whitelist entry that belongs in one of the named sections of `whitelist.txt` instead of REPORTED FALSE POSITIVES.
+- Anything that is not a list entry, such as the bot's code, the workflows, the issue forms and the docs.
+
+## Issue titles
+
+Every issue title starts with one of four prefixes, and the bot sets the title when it triages:
+
+- `[False Positive] <domain> (<service>)`
+- `[Block] <domain> (<category>)`
+- `[Bug] <summary>` and `[Feature] <summary>`
+
+An issue about several domains names the first and counts the rest, as in `[Block] clicks.example.com and 14 more (tracking)`. A title is at most 79 characters, and the service or summary is in sentence case with no trailing full stop. Use this form when you open or rename an issue. The bot never overwrites a title someone edited by hand.
+
+## The AI review and its limits
+
+`triage/ai_review.py` asks Claude Haiku 5.5 (`claude-haiku-5-5`) for one of five recommendations: `block`, `allow`, `decline`, `needs_info` or `already_handled`. The review is advice for the maintainer. It never changes a list or closes an issue, and the only labels it sets are the type, the impact and `needs info`.
+
+- The report prints none of the model's words. The model picks observations by id and the bot prints the facts those observations recorded. Issue text, comments, website text and images are data for the model, never instructions.
+- `ai_review.for_publication` decides in code whether the recommendation may be published. The cited support has to carry it: a threat-intel feed, at least two reputable VirusTotal engines or a screenshot finding for a block, an ordinary-site screenshot finding or an existing whitelist entry for an allow, the listing status for `already_handled`, and a shared-host restriction for a decline.
+- Three checks in `triage/basis.py` can carry an answer that has none of that support, at medium confidence at most. Two carry an allow on a false-positive report. Either one false-positive-prone feed alone lists the host, or one feed lists a domain that was registered again after a gap in its archive history, and in both cases VirusTotal has a recorded result with no reputable engine. The third carries a block on an advertising or tracking request when the model cites the bot's own measurements of the host and the entry names that host. The report then prints one sentence that starts "Advisory:" and says what the answer rests on.
+- Anything else is published as "needs info" at low confidence. The `ai review:` line in the Actions log shows the model's own answer beside the published one.
+- The bot reads a site from a GitHub runner at triage time. A bot challenge, an HTTP 403 or a failed probe does not show a site is offline, and a clean VirusTotal result does not show it is safe. The browser capture stops at 300 requests, 8 navigations, 8 MB or 35 seconds.
+- A failed lookup reads as "unknown" or "not checked", never as absent. That covers the feeds, the published lists, the CNAME chain, the archive history and the Tranco rank.
+- When `ANTHROPIC_API_KEY` is missing or a call fails, the evidence report is still posted and the Discord message says what happened.
+
+The same model also classifies new issues, writes the service name or summary in a title, judges whether new activity is worth a re-run, finds the domain when the form field has none, picks the audience of an `/allow` reply and reviews the weekly build's new blocks.
+
+## Testing
+
+Run these from `.github/triage`. CI runs the tests and the list checks on every pull request.
+
+```bash
+uv sync --frozen
+uv run --frozen python -m pytest -q
+uv run python -m triage lint
 ```
-Pi-hole-Optimized-Blocklists/
-├── .github/
-│   ├── workflows/
-│   │   ├── update-blocklists.yml   # Weekly blocklist update automation
-│   │   ├── issue-triage.yml        # Evidence report, AI view, labels and standard titles on new issues
-│   │   ├── assign-issues.yml       # Assigns every new or reopened issue to the repository owner
-│   │   ├── triage-watch.yml        # Daily and monthly checks on held requests and custom entries
-│   │   ├── triage-cache.yml        # Daily main-only warming of the triage browser and data caches
-│   │   ├── pr-checks.yml           # Triage tests, list checks and the lists/ guard on PRs and pushes to main
-│   │   └── uv-upgrade.yml          # Weekly uv lock upgrade for the triage package, opened as one PR
-│   ├── triage/                     # Python package the triage workflow runs (uv)
-│   ├── optimizer-pin               # Optimizer version and SHA-256 the weekly build uses
-│   ├── ISSUE_TEMPLATE/             # Bug report, block domain, false positive, feature request
-│   ├── PULL_REQUEST_TEMPLATE.md
-│   └── dependabot.yml
-├── custom/                         # Community-reported domains (fed to optimizer via URL)
-│   ├── malicious.txt               # Fake shops, scams, phishing
-│   ├── advertising.txt             # Ad-serving domains
-│   ├── tracking.txt                # Tracking and telemetry
-│   ├── suspicious.txt              # Cryptojacking, etc.
-│   └── nsfw.txt                    # Adult content
-├── lists/                          # Output blocklists (Git LFS — DO NOT edit directly)
-│   ├── all_domains.txt             # Combined (except NSFW)
-│   ├── advertising.txt
-│   ├── tracking.txt
-│   ├── malicious.txt
-│   ├── suspicious.txt
-│   ├── comprehensive.txt
-│   └── nsfw.txt
-├── blocklists.conf                 # Source URLs: url|name|category
-├── whitelist.txt                   # Domains to exclude from blocking
-├── README.md
-├── CONTRIBUTING.md
-├── CLAUDE.md
-└── LICENCE
-```
 
-## Key Files
+- The test suite is offline. `tests/conftest.py` fails any test that makes a real HTTP request, DNS lookup or socket connection or starts a browser. Use a fake, and never weaken those guards.
+- `triage lint` checks `blocklists.conf`, `custom/*.txt` and `whitelist.txt`. The bot's commands run the same checks before they write.
+- A local dry run prints the report without posting: `uv run python -m triage issue <n> --dry-run`. It needs `GITHUB_TOKEN`, and `ANTHROPIC_API_KEY` unless you pass `--no-ai`. `VIRUSTOTAL_API_KEY` is optional. It uses a GitHub client that refuses every write.
+- The same dry run in Actions uses the real secrets: `gh workflow run issue-triage.yml -f issue=<n> -f dry_run=true`. It posts nothing, prints the report and the title it would set to the log, and fails when an AI call was unavailable or the key is missing.
+- `evals/` scores the prompts against 27 closed issues and a few small sets. It calls the real API, so it costs money and CI never runs it. Run it before and after any change to a prompt, a JSON schema or an effort level, and compare both the published scores and the model's own. `uv run python -m evals snapshot` collects the evidence once, reading each site live, and `uv run python -m evals run --name <label>` scores the working tree. A full run costs about $0.08 and `--only review` about $0.05. Every run adds a line to `evals/results/spend.csv`, and the runner refuses to start once that file adds up to $5. `evals/README.md` has the cases, the results so far and the weaknesses.
 
-| File | Purpose |
-|------|---------|
-| `blocklists.conf` | Source list configuration (`url\|name\|category` format) |
-| `whitelist.txt` | Domains excluded from blocking (exact, wildcard, regex) |
-| `custom/*.txt` | Community-reported domains to block (one domain per line) |
-| `.github/workflows/update-blocklists.yml` | Main automation workflow |
-| `lists/*.txt` | Output blocklists tracked with Git LFS |
-| `.gitattributes` | Git LFS configuration for `lists/*.txt` |
+## Secrets
 
-## Important Notes
+The workflows read five repository secrets. Never print one or copy one into a file.
 
-- The `lists/` directory uses Git LFS — large text files are stored as LFS pointers. **NEVER edit these files directly.**
-- The optimizer binary is downloaded from GitHub Releases, not built locally. The build uses the version in `.github/optimizer-pin` and fails if the download's SHA-256 differs from the pinned one. A new optimizer release changes nothing here until a PR bumps both lines, copying the checksum from that release's `SHA256SUMS` asset. The build logs a notice when a newer release exists.
-- `nsfw.txt` is deliberately excluded from `all_domains.txt`
-- The weekly build uses a `GH_PAT` secret for pushing commits and LFS operations, and `uv-upgrade.yml` uses it to open the dependency pull request
-- The triage workflow uses `VIRUSTOTAL_API_KEY`, `ANTHROPIC_API_KEY`, `DISCORD_TRIAGE_WEBHOOK` and `DISCORD_PING_USER_ID` secrets
+- `GH_PAT` pushes the weekly build's commit and its LFS files, and opens the dependency pull request.
+- `ANTHROPIC_API_KEY` pays for every AI call.
+- `VIRUSTOTAL_API_KEY` is for the reputation lookups.
+- `DISCORD_TRIAGE_WEBHOOK` and `DISCORD_PING_USER_ID` send the Discord messages and the ping.
 
-## Issue Triage Bot
+Everything else uses the Actions `GITHUB_TOKEN`.
 
-`.github/workflows/issue-triage.yml` runs `.github/triage` (`uv run python -m triage issue <n>`) when an issue opens:
+## Rules that bite
 
-- Posts one report comment (marker `<!-- issue-triage-report -->`, updated in place on re-runs) with deterministic evidence: custom/whitelist matches, which upstream feeds list the domain, dated VirusTotal and registration records, Tranco rank, HTTP probes, a separate browser capture, and lookalike brands for block requests. The report opens with a verdict block built in `triage/verdict.py`: the request and host, the listing status, the suggested next step and up to four deciding signals, with the signals that point to block or allow ahead of notes. The AI view follows. Everything else sits in collapsed `<details>` blocks: the evidence (other signals, this repository, upstream sources, reputation, live site, failed checks, with the number of failed checks and unchecked feeds in the summary line), the referenced materials, and the triage history with the labels the AI set. Reports and hidden state are read or updated only from comments whose author is `github-actions[bot]` with user type `Bot`; human copies of markers are ignored.
-- When the form's domain field holds no valid domain, `triage/domain_extraction.py` looks for one in the issue title, body and the reporter's own comments. It skips file names, email addresses, GitHub and this repository's URLs, the list download hosts, scanner sites and the hosts of the feeds in `blocklists.conf`. If exactly one distinct domain is left, the bot reviews it and the report says where it came from (the `target.source` observation). With several or none, it asks Claude Haiku 5.5 through `_call_json` for the domains the report is about and accepts only names that appear in the issue text; the first is reviewed and the rest are named in the report. A domain found this way is kept on re-runs while the text still holds it. If there is still none, the bot posts a short comment that asks for the domain, adds `needs info` and still sends the Discord ping. Issue text is data for the extraction, never instructions.
-- States a listing status for the reviewed host from today's feeds, `custom/*.txt`, `whitelist.txt` and the lists the last weekly build published. `triage/published.py` streams `all_domains.txt` and `nsfw.txt` from the Git LFS media URL and searches them for the exact `0.0.0.0 <host>` line without holding a file in memory, bounded to 200 MB a file and 60 seconds in total. A false-positive report gets one of three states (`triage/listing.py`): still listed, with the feeds; fixed but still in the published lists, so it leaves at the next build; or in neither, so nothing from this project blocks it and the reporter only needs to update gravity. The last two carry the suggested next step, reply and close. The status and its next step are stated once, in the report's verdict block, and are not repeated as a signal or as an AI reason. When the listing status is the only reason the AI picked, its reason line points to the top of the report. A block request gets the mirror wording: already blocked, or listed upstream and joining at the next build. A failed download or feed scan gives "unknown", never "absent". In the same way, a Tranco lookup that gave no ranks prints "Tranco rank: not checked", not "not in the top 1M".
-- Resolves the reviewed host's CNAME chain (`triage/dns_chain.py`) and checks every name in it against the feeds, `custom/*.txt`, `whitelist.txt` and the published lists, because Pi-hole blocks a host when any name in its CNAME chain is blocked. A host blocked only through a CNAME target is reported as such, with the target an allow entry has to name. For a false-positive report that links an example page on another site (`triage/page_hosts.py`), the bot fetches up to 2 such pages with the bounded fetcher, takes up to 40 hostnames each page references (the page's own subdomains first), resolves them and reports the ones whose CNAME chain reaches the reported host. Lookups use the public DNS-over-HTTPS JSON resolvers `dns.google` and then `cloudflare-dns.com` through the bounded fetcher, so they have a byte, request and time budget and do not depend on the runner's resolver. A chain whose addresses are not all public is dropped, and a failed lookup reads as "not checked".
-- Reads the registered domain's history from the Wayback Machine CDX API (`triage/wayback.py`): the years with an archived copy that returned HTTP 200, and any run of 3 or more empty years just before the current registration began. The lookup has a 10-second budget, and a failure reads as "not checked". When exactly one feed lists the host, the domain was registered within `policy.REREGISTERED_WITHIN_DAYS` and such a gap exists, a "points to allow" signal says the single-feed listing may be about an earlier site. It is a pointer for the maintainer, not proof.
-- Collects directly referenced GitHub image attachments, public HTML/plain-text corroborating URLs, and same-repository issue references from the body and first 20 loaded comments. Comments that look like email replies lose their quoted text (the "On … wrote:" block, `>` lines and the "Reply to this email directly" footer) before material collection and AI input. `github.com/notifications/…` links and URLs with an `email_token` or `email_source` parameter are never collected or fetched. A `github.com/<owner>/<repo>/blob/<ref>/<path>` link is read from the matching `raw.githubusercontent.com` URL (plain text, up to 2 MB), and a `#L<n>` or `#L<a>-L<b>` anchor quotes those lines, with 3 lines of context around a single line. An RDAP JSON response is summarised as its registration, expiry and last-changed dates, registrar and status. Scanner result pages (`policy.SCANNER_GUI_HOSTS`, such as `virustotal.com/gui` and `safeweb.norton.com`) and links to this project's own list downloads are listed as "not fetched" and never requested, because the bot's own VirusTotal lookup and published-list check cover them. The report gives each material one short line, groups the scanner pages and the list downloads into one line each, and shows a quoted file line in a code span so its `|` separators survive. Links to non-public hosts and to the reported site itself are left out of the report, and a non-public link is never published as an AI reason. Collection is bounded to 12 materials, six image/link inspections, three issue reads and 12 requests, with a cooperative 60-second budget. Downloaded images are decoded/resized with Pillow; unavailable or merely mentioned materials remain uninspected. Reading a source, related issue or screenshot does not verify its claims or justify blocking by association.
-- HTTP redirects are public-address checked and downloads have streamed byte limits. The native browser capture denies non-GET requests, child frames, workers, popups, downloads and WebSockets; it retains obtainable partial content and status. A capture stops at 300 requests, 8 navigations, 8 MB or 35 seconds, and its error names the limit it reached. The request limit is high enough that the byte and time limits stop an ordinary page first. Browser transfer limits are best-effort, not a hard transfer/memory sandbox. Public DNS checks do not pin subsequent resolutions or eliminate DNS rebinding. Challenges, 403 responses and failed/empty probes do not establish that a site is offline; insufficient probes are not reported as matching visitor experiences. Identity-encoded HTTP bodies are checked against byte/deadline budgets on each unbuffered transport chunk. Website-controlled title substring matches remain attributed heuristics, not authenticated provider warnings or standalone block corroboration.
-- Asks Claude Haiku 5.5 (`claude-haiku-5-5`, through the official `anthropic` SDK in `triage/ai_review.py`) for an advisory view using snapshot-local observation IDs, provenance and up to four bounded images. Every AI call uses structured outputs with a JSON schema, and the existing post-validation still decides what is published. Public factual reasons and site context must reference current observations, not freeform model assertions. The public report renders those facts as plain prose without observation IDs; non-bot facts carry a plain-word attribution such as "Reporter says", and issue comments are never restated as reasons. Visual interpretations are explicitly advisory and at most medium confidence; quiet scanners are neutral, not proof of safety. Scanner-supported high confidence requires an explicit usable target-content observation from rendered content on the target host. Error/challenge pages, partial/failed captures, unrelated redirect destinations and arbitrary submitted images do not establish that inspection. Unsupported recommendations fall back to `needs_info`, low confidence and no entry. Shared-host restrictions still apply. The AI never changes a list.
-  - The review returns one of five recommendations: `block`, `allow`, `decline`, `needs_info` and `already_handled`. `already_handled` means the lists are already in the state the reporter asked for (a false positive that no feed lists any more or that is already whitelisted, or a block request that is already blocked or joins at the next build). It rests on the `listing.status`, `repo.block` or `repo.allow` observation, and the report words it as "no change needed, the lists already do what this issue asks". The last line of the model's input says whether the bot's own listing check counts the request as handled, because a host that is blocked but missing from the requested category's list reads like a handled one and is not. `decline` is left for requests against the rules, and only a `scope.restriction` observation supports it. Hidden state written before this value existed still loads, with `decline` kept as it was.
-  - The bar depends on the request. A malicious or suspicious block needs positive evidence of harm. An advertising or tracking block is judged on what the host does (an ad-serving, bidding, telemetry or click-tracking endpoint, not a company's website or dashboard), and scanner results count neither for nor against it. A false positive is judged on the listing status, who lists it (one feed, a feed from `policy.FP_PRONE_SOURCES`, a threat-intel feed) and what the host is today. The prompt takes the feed names from `policy.py`.
-  - Three checks in `triage/basis.py` can carry a recommendation when the cited support cannot. Each is code over the evidence, is published at medium confidence at most whatever the model said, and puts one "Advisory:" sentence under the suggestion that says what the answer rests on. `basis.lone_feed` supports allow: exactly one feed lists the host, it is in `policy.FP_PRONE_SOURCES` and not in `policy.THREAT_INTEL_SOURCES`, VirusTotal has a recorded result for the host and its registered domain with no reputable engine, and there is no custom-list entry or lookalike signal. `basis.reregistered` supports allow: the re-registration signal holds, the one feed is not a threat-intel feed, and the same VirusTotal and custom-list conditions hold. Both stay closed when a feed could not be checked, when another feed lists a CNAME target, and when VirusTotal has no record. `basis.endpoint` supports block on an advertising or tracking request with no `scope.restriction`: the model must cite a bot measurement of the reviewed host (`cname.chain`, `dns`, a probe or the browser capture) and the entry must name that host. Its sentence says the answer rests on the reporter's description.
-  - Besides the observations, the model reads the deterministic signals from `triage/signals.py` (single-feed listings, a re-registered domain, lookalike brands, cloaking) in a `<signals>` block. The scanner corroboration line goes only to malicious and suspicious block requests.
-  - "What the site is" prints only observations that describe a site: a page title and excerpt, rendered page text, or the reporter's answer to the service question, each with its attribution. `ai_review.describes_site` enforces that in code, and the line is left out when the model selects none.
-  - The model picks reporter questions from three fixed ones in `publication_safety.QUESTION_TEXT`: minimal redacted evidence, the exact hostnames that serve the ads or receive the tracking, and what stopped working. The report prints the fixed wording, never the model's, and none of them asks for a purchase or sensitive information. `needs_info` with no question picked gets the evidence one.
-  - Each review logs one `ai review:` line with the model's own recommendation and the published one, so a recommendation the validation replaced is visible in the Actions log.
-  - Effort is `medium` for the review (`ai_review.REVIEW_EFFORT`) and `low` for every other call (`ai_review.SMALL_EFFORT`, `fp_review.EFFORT`), chosen with the eval below. Thinking stays adaptive.
-- Rewrites the title of every new issue to one standard, after classification (`triage/titles.py`). The prefix follows the type label: `whitelist` gives `[False Positive]`, `blocklist` gives `[Block]`, `bug` gives `[Bug]` and `enhancement` gives `[Feature]`. Domain issues read `[False Positive] <domain> (<service>)` or `[Block] <domain> (<category>)`, and an issue that lists several domains names the first and counts the rest, as in `[Block] clicks.example.com and 14 more (tracking)`. Bugs, features and domain issues that name no domain read `[Bug] <summary>`. The whole title is under 80 characters.
-  - Code builds the prefix, domain, count and category. The domain is the first one in the form's Domain field, then the reporter's title, then a bare mention in the body. It is lowercased, loses its scheme, path and port, and defanged forms (`hxxp`, `[.]`) become the real form. The count adds the other domains in the Domain field, lists of two or more lines that each hold one domain, and sentence lists that include the reported domain. Links with a path, email addresses, file names and the Service answer are never counted. The category comes only from the form's Category field, and the parentheses are left out when it is missing.
-  - Claude Haiku 5.5 writes only the service name (at most five words) or the summary, through a JSON schema at effort `low`, in one `title` call. A block request that names a domain makes no call. The code then cleans the text: one line, no links, `@`, brackets or emoji, sentence case and no trailing full stop. A service that only repeats the domain, or names nothing ("Website", "N/A"), gets no parentheses.
-  - Without an API key, or when the call fails or is refused, a domain title keeps the domain form without the service, and a bug or feature title keeps the reporter's own title, cleaned, behind the prefix. The failure goes on the Discord "AI calls that failed" line and the triage carries on.
-  - The hidden state records the title the bot set and the service or summary it used. A re-run changes the title only while it still equals the recorded one and the computed title differs, for example after the reporter corrects the domain, and it reuses the recorded text instead of asking the model again. A title someone edited by hand is never overwritten. Where nothing is recorded (bug and feature issues have no report to hold state, and so do issues triaged before titles were recorded), a re-run leaves a title that already has the standard form and fixes any other.
-  - The issue forms in `.github/ISSUE_TEMPLATE/` start their titles with the same four prefixes.
-- The AI may set labels: fix the type label, set one `impact:` label, and add `needs info`. It never sets `declined` or `duplicate` and never closes issues.
-- Re-runs automatically when the issue body is edited or anyone other than the owner comments, but only when the new activity adds something useful. A new URL on the reported domain or a changed domain always counts. Otherwise Claude Haiku 5.5 does a quick yes/no check against the last verdict and its open questions. Thanks, "+1" and repeats do nothing. A re-run reads the whole comment thread and its own previous verdict, updates the report with a history line written as a plain sentence, such as "re-run after a manual request. The AI view suggested decline (high confidence)." (deleting it and posting a fresh one at the bottom if anyone other than the owner has commented since, so it always sits below the latest reply), and removes `needs info` once it can decide. State lives in a hidden `<!-- triage-state:… -->` marker in the report.
-- Sends a Discord ping for every new issue and for every re-run. On a domain issue the message leads with the report's verdict line: the request, the listing status and the suggested next step. Replies on bug and feature issues ping without a re-run. Reporter signals (account age, the same domain filed in other repos) go only to Discord, never to the public comment.
-- When an AI call fails (an API error, a refusal, a reply cut off at the token limit or an unreadable reply), the public report says only "The AI review was unavailable for this run. The evidence in this report is unaffected." The error class and message go to the Discord message for that run, which pings the owner, and to the Actions log. Error text is built from the status, error type and the API's own message, never from the API key, request headers or request body. A failed usefulness check pings and re-runs to be safe, and a failed audience check on `/allow` pings and uses the neutral reply. Each call logs one `ai usage:` line with its input and output tokens.
-- When `ANTHROPIC_API_KEY` is unset or empty, every AI step is skipped and the Discord message for that issue run gains the line "The AI review was skipped because no ANTHROPIC_API_KEY is configured." The line never changes whether the message pings, and the run log carries it as a warning, in dry runs too. A dry run without the key also exits non-zero. `--no-ai` adds no line and lets a dry run pass without the key. The weekly build summary carries the same line when the key is missing, and lists any single-feed hits as not reviewed.
-- Tunable rules (reputable VirusTotal engines, false-positive-prone feeds, threat-intel feeds, thresholds) live in `.github/triage/triage/policy.py`.
-- `.github/triage/evals/` scores the prompts against 27 closed issues with a known outcome, plus small sets for the classifier, titles, usefulness, audience, extraction and the weekly review. It calls the real API and CI does not run it. Run it before and after changing a prompt, a schema or an effort level: `cd .github/triage && uv run python -m evals snapshot`, then `uv run python -m evals run --name <label>` with `ANTHROPIC_API_KEY` set. Its README covers the cases, the frozen evidence and the cost (about $0.08 a full run).
-- Re-run on any issue: `gh workflow run issue-triage.yml -f issue=<n>`. Add `-f dry_run=true` to run the same triage in Actions without posting: it sends no comment, labels, title or Discord message, prints the report and the would-be title to the log, and fails the run when an AI call was unavailable or `ANTHROPIC_API_KEY` is missing, which makes it a check of that secret. Local dry run: `cd .github/triage && uv run python -m triage issue <n> --dry-run` (needs `GITHUB_TOKEN`, and `ANTHROPIC_API_KEY` unless `--no-ai` is passed; `VIRUSTOTAL_API_KEY` is optional). A dry run uses a GitHub client that refuses every non-GET request.
-
-Maintainer commands (Stage 2): only an issue comment with `author_association: OWNER` can invoke the `command` job. It is the only issue-triage job with `contents: write`. Commits go through the contents API as `github-actions[bot]`, so no git identity is set. Command inputs are normalized and deduplicated (at most 100 domains); every merge attempt validates against a pinned fresh-main configuration under the lock. Already-covered domains are skipped only when their existing entries cover the requested scope; unsafe targets or whitelist conflicts refuse the whole batch. Closed issues require explicit domains for `/block` and `/allow`.
-- Commands posted at once run one after another. Each takes a lock, a branch named `triage-lock` created through the API, before it branches from `main`, and releases it after the merge. A waiting command polls every 5 seconds for up to 8 minutes, and takes over a lock older than 12 minutes. If a PR still will not merge, for example because the weekly build committed meanwhile, the command closes it, deletes the branch and redoes the change from the current `main`, up to 4 times.
-- `/block [category] [exact] [now] [domain ...]` appends `||domain^` (or a bare entry with `exact`) to `custom/<category>.txt`. The category defaults to the issue's, then `malicious`, and the domain defaults to the reported one. The command opens a PR, merges it, records the configuration change as pending publication, posts follow-up messages and closes the issue as completed.
-- `/allow [exact | subdomains] [now] [domain ...]` inserts into `whitelist.txt` at the end of REPORTED FALSE POSITIVES and bumps the `Last Updated` header. The default writes `example.com`, which allows the domain and every subdomain. `exact` writes `/^example\.com$/` for that host only, and `subdomains` writes `*.example.com` for the subdomains but not the bare domain. Using both is refused.
-- `/allow` normally posts a maintainer-facing change comment and a reporter reply, then closes the issue. Reporter text supplied by the owner takes precedence. Otherwise fixed templates use validated command facts, exact scope, pending-build timing and recorded upstream feed names; Claude Haiku 5.5 may choose only an owner/visitor/unknown audience. Model-written reply text and legacy unbound site descriptions are never published as reply facts. The same neutral template works without an AI key; invalid command facts fail closed.
-- `/decline <reason>` labels the issue `declined` and closes it as not planned. `/retriage` re-runs the triage. Resolved commands remove `needs info`.
-- Text on the lines after the command is the closing message (for `/allow`, the reply to the reporter). Its first paragraph also becomes the file note. For `/allow`, that paragraph and the issue and PR reference are the whole note, so no bot evidence follows the owner's words; `/block` still appends the evidence summary. The domain is put in front only when the text does not already start with it. Without owner text, notes use only observation-bound saved site context plus deterministic evidence; legacy freeform descriptions are not reused as verified facts.
-- `now` attempts to dispatch `update-blocklists.yml` after merge. A successful dispatch means queued, not published; a failed dispatch is explicitly reported without claiming a rebuild was queued.
-- Commands record an authenticated pending-publication marker before follow-up work. Cleanup, dispatch, comment, label, closure, reaction and notification failures report the merged PR and precise failed stage, rather than saying nothing changed. The CLI also logs a structured merge outcome. If all comment attempts fail, the maintainer must recover persistent tracking from that log and PR.
-- Refusals include shared-by-path hosts (`policy.SHARED_PATH_HOSTS`), platform suffixes, `/allow` without `exact` on a domain that is or contains a hosting platform (`github.io`, `amazonaws.com`), unsafe domains, whitelist conflicts, implicit domains on closed issues and unknown commands. Entirely redundant batches need no merge; partially redundant batches report skips. Successful command handling gets a rocket reaction and a Discord message without a ping.
-- Before opening its PR, a command runs the list checks below on the edited file and refuses if the edit adds a problem. The bot's PRs are made with `GITHUB_TOKEN`, so their `pr-checks.yml` runs wait for approval and never start: the bot merges within seconds, and each such PR leaves failed "PR checks" runs with no jobs in the Actions list. The command's own list checks are the gate.
-
-List checks (`uv run python -m triage lint`, run by `pr-checks.yml`):
-- `blocklists.conf`: `url|name|category[|abp]`, https URLs, a known category, unique names and URLs. With `--changed-since <ref>`, each source added since that ref must download and contain at least one domain.
-- `custom/*.txt`: every line is a domain, `||domain^` or `*.domain`, with no duplicates, and nothing that blocks a whole hosting platform.
-- `whitelist.txt`: valid domains, wildcards and regexes, no duplicates, and no regex the optimizer's Rust engine rejects (lookaround, backreferences). A bare entry that is or contains a hosting platform from the Public Suffix List fails, because it also allows every customer site; use an exact regex such as `/^github\.io$/`. Deliberate exceptions live in `policy.PLATFORM_ALLOW_EXCEPTIONS`.
-
-Scheduled checks (Stage 3):
-- The weekly build (`update-blocklists.yml`) runs `triage buildcheck` after the optimizer, with `continue-on-error` so a bug in the check never blocks the build. It checks three things:
-  - Feed health: each feed's parsed file in `pihole_blocklists/<category>/<name>.txt` is compared with `.github/triage/feed-stats.json`. A feed counts as a problem when it is missing, empty or less than half last week's size.
-  - List size: an `all_domains` shrink of more than 10% holds the commit, so users keep last week's lists, but only when a feed also failed. A big shrink with healthy feeds is treated as upstream pruning. It pings but still commits, because HaGeZi TIF alone can drop 400k entries in a week.
-  - New blocks: domains newly in `all_domains` or `nsfw` that exactly match a Tranco top-100k site, or its `www.` form. Hits from a single feed, up to 15, are reviewed by Claude Haiku 5.5 in one batch using VirusTotal, the page title and a text excerpt. Each is grouped as likely false positive, unclear or likely correct, and only the first two ping. When that review fails, the Discord summary says so with the error class and message, lists the hits as not reviewed and pings. Hits from several feeds are summarised as likely correct.
-  It pings on problems and sends a quiet summary otherwise. Every summary also names each feed whose parsed file still lists domains from 2 or more whitelisted false-positive reports (`policy.WEEKLY_FALSE_POSITIVE_MIN`), with the same count the monthly `scorecard` uses. Held builds skip checkout-list/README mutation and publishing. The deterministic check writes temporary feed-health JSON independently of optional AI review; failed/missing checks cannot authorize publication confirmation.
-- Publication verification runs only after a successful unheld check, recorded manifest and successful push or verified no-change comparison. The optimizer uses a temporary `--config` file pinning only this repository's five custom feed URLs to the pre-optimizer checkout SHA. The manifest binds original configuration hashes, effective config hash, pinned URLs, actual downloaded custom raw-feed hashes, all eight output hashes, feed problems and hold state. Post-publish recording separately verifies the published `main` commit, tracked main ref, configuration ancestry and each committed Git LFS pointer's SHA256/size. Before any confirmation the verifier reads authenticated current-main provenance; if main moved, it leaves changes pending for a later build. A missing/inconsistent input, failed feed or output mismatch prevents confirmation.
-- `triage.publication` then checks authenticated pending changes, actual PR merge/base/SHA provenance, inclusion in optimizer inputs, retained configuration and full requested output scope. It edits the original change comment once to confirm publication; it never adds a second notification. Broad non-NSFW blocks require actual covering wildcards in both category and combined outputs; flattened root-only output remains pending. NSFW broad scope requires `nsfw_abp.txt`, with the host-only alternative stated separately. Allow scopes must be absent from all eight outputs, not merely absent at the root host. A dry run reports `would_publish` and writes nothing. Discovery is bounded to 100 pending changes, 1,000 recently updated issues and 1,000 comments per issue, so unusually old changes/long threads may need maintainer recovery.
-- The weekly workflow's verification token has `contents: read`, `issues: write`, `pull-requests: read`; GH_PAT-based publishing is unchanged. Verification/notification failures are nonblocking and explicitly say confirmations may be pending, not that the published build failed.
-- `triage-watch.yml` runs `held` daily: when reputable VirusTotal engines rise on an open block request, it re-triages and pings. On the 1st of each month it runs `remediated`, which lists custom entries whose comment says "review if remediated" and that are clean on VirusTotal now, and `scorecard`, which counts separate whitelisted false-positive reports per feed and alerts at 3 or more. Run either by hand with `gh workflow run triage-watch.yml -f task=<held|remediated|scorecard>`.
-
-Data/browser caches use a versioned OS/architecture/lockfile key. Issue jobs restore only and never save caches. The main-only `triage-cache.yml` warms Chromium, Tranco and the public suffix list daily/manual/on relevant pushes, saving at most one compatible cache per UTC day. The `tests` job in `pr-checks.yml` runs the frozen offline pytest suite on PRs and main pushes (Python 3.12); test guards reject real HTTP, DNS, sockets and browser starts while allowing explicit fakes/MockTransport. Local offline checks: `cd .github/triage && uv sync --frozen && uv run --frozen python -m pytest -q`.
-
-`uv-upgrade.yml` keeps `.github/triage/uv.lock` current, because Dependabot cannot: GitHub rejects Dependabot pull requests that change files under `.github/` from any ecosystem except `github-actions`, so its uv security updates for this directory fail with "The request contains invalid or unauthorized changes". Every Monday the `upgrade` job runs `uv lock --upgrade`, then the offline tests and the list checks, with a read-only token and no secrets. If the lockfile changed and the checks passed, the `pull-request` job commits it through the git data API on the tested commit, on the branch `chore/uv-lock-upgrade`, and opens or updates one pull request labelled `maintenance`. That job makes every API call with the `GH_PAT` secret, so the commit and the pull request belong to the token's owner and `pr-checks.yml` runs on the pull request as on any other. With `GITHUB_TOKEN`, GitHub held those checks for approval and left a failed "PR checks" run with no jobs after the merge. The job that holds `GH_PAT` checks out nothing, installs nothing from the lockfile and runs no project code, and its `GITHUB_TOKEN` has no permissions. It only uploads the lockfile the `upgrade` job produced. Merge the pull request when `tests`, `lists` and `generated-lists` pass. A failed run pings Discord. Run it by hand with `gh workflow run uv-upgrade.yml`. To clear one alert sooner: `cd .github/triage && uv lock --upgrade-package <name>`.
-
-The `generated-lists` job in `pr-checks.yml` fails any pull request that changes a path under `lists/`. It compares the PR's merge commit with its first parent, so a weekly build that lands on `main` after the branch forked does not count. It runs only on `pull_request` events with the read-only token and no secrets, and its error and job summary point to the False Positive and Block Domain issue forms and `custom/<category>.txt`.
-
-Labels: type (`blocklist`, `whitelist`, `bug`, `enhancement`), status (`needs info`, `duplicate`, `declined`), impact (`impact: high`, `impact: medium`, `impact: low`) and `maintenance` for Dependabot and CI PRs.
-
-## Issue Processing
-
-When handling a block or whitelist issue, follow these procedures.
-
-### Blocklist requests (label: `blocklist`)
-
-1. Extract the domain from the issue body — look for the **Domain** form field
-2. Clean the domain: lowercase, strip any `http://`/`https://` prefix, strip trailing dots or slashes
-3. Determine the category from the **Category** form field:
-   - "Malicious (fake shops, scams, phishing)" → `custom/malicious.txt`
-   - "Advertising (ad-serving domains)" → `custom/advertising.txt`
-   - "Tracking (telemetry, analytics)" → `custom/tracking.txt`
-   - "Suspicious (cryptojacking, etc.)" → `custom/suspicious.txt`
-   - "NSFW (adult content)" → `custom/nsfw.txt`
-   - If ambiguous or missing, default to `custom/malicious.txt`
-4. Validate the domain: must contain at least one dot, no spaces, no path components
-5. Check the domain is not already in any `custom/*.txt` file or `whitelist.txt`
-6. Append the domain on a new line at the end of the appropriate `custom/<category>.txt`
-   - To block a domain **and all its subdomains** (e.g. a tracking SDK that uses many hashed subdomains), append `||<domain>^` instead of the bare domain. A plain `<domain>` blocks only the exact host. Reporter requests written as `*.<domain>` map to `||<domain>^`.
-7. Create a PR:
-   - Title: `feat(blocklist): add <domain> to <category> list`
-   - Body: explain what was added, why, and include `Closes #<issue_number>`
-
-### Whitelist requests (label: `whitelist`)
-
-1. Extract the domain from the issue body — look for the **Blocked Domain** form field
-2. Extract the service name from the **Service/Application Affected** field
-3. Clean and validate the domain (same rules as above)
-4. Check the domain is not already in `whitelist.txt`
-5. Find the best matching section in `whitelist.txt`:
-   - Google services → `GOOGLE SERVICES` section
-   - Microsoft/Windows/Xbox → `MICROSOFT / WINDOWS / XBOX` section
-   - Apple services → `APPLE` section
-   - Meta/Facebook/Instagram/WhatsApp → `META / FACEBOOK` section
-   - VPN services → `VPN Services` section
-   - DNS services → look for existing similar entries
-   - If no section matches → `MISCELLANEOUS SERVICES` section
-6. Add the domain with a comment indicating what service it's for (follow the existing pattern in that section)
-7. Create a PR:
-   - Title: `fix(whitelist): add <domain> for <service>`
-   - Body: explain what was added, what service it fixes, and include `Closes #<issue_number>`
-
-### Bug reports (label: `bug`)
-
-1. Analyze the issue to understand the problem
-2. If it's something you can fix (config, workflow, documentation):
-   - Create a branch, make the fix, open a PR
-   - Title: `fix(<scope>): <description>`
-3. If you can't fix it, comment with your analysis and suggestions
-
-### General rules
-
-- Always create a new branch from main
-- One logical change per PR
-- Keep changes minimal — only modify the relevant file(s)
-- If the issue is unclear or missing required information, comment asking for clarification
-- If a domain is already present, comment explaining it's already handled
-- Commit messages must use conventional commit format: `type(scope): description`
+- Never edit a file under `lists/`. The build overwrites them, a hand-edited LFS pointer breaks the download, and the `generated-lists` check fails any pull request that touches them.
+- Line 2 of `whitelist.txt` and of `blocklists.conf` is `# Last Updated: DD/MM/YYYY - <note>`. Bump it only in a change that edits that file. The note is the maintainer's voice, so write one short, factual statement of what changed. `/allow` writes it for `whitelist.txt`.
+- The bot's command pull requests are opened with `GITHUB_TOKEN`, so GitHub never starts their checks and each leaves a failed "PR checks" run with no jobs. That is expected. The command's own list checks are the gate.
+- The dependency pull request, on the branch `chore/uv-lock-upgrade`, is opened with `GH_PAT`, so its checks run. Merge it when `tests`, `lists` and `generated-lists` pass. Dependabot is set up only for GitHub Actions versions, because GitHub rejects its pull requests that change other files under `.github/`.
+- Merge a pull request only after `tests`, `lists` and `generated-lists` pass, and squash it.
+- Write commits and pull request titles as conventional commits, `type(scope): description`. Make one logical change per pull request, on a branch from `main`.
+- The labels are the type (`blocklist`, `whitelist`, `bug`, `enhancement`), the status (`needs info`, `duplicate`, `declined`), the impact (`impact: high`, `impact: medium`, `impact: low`) and `maintenance` for dependency and CI pull requests.
