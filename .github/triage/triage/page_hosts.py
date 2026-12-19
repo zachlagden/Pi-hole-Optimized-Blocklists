@@ -11,7 +11,7 @@ from triage.domains import has_public_suffix, is_valid_domain, registrable
 from triage.email_reply import is_notification_url
 from triage.issue_form import IssueRequest
 from triage.live import MAX_BODY, PROFILES, RequestBudget, bounded_get, extracted_urls
-from triage.policy import NOT_EXAMPLE_PAGE_HOSTS, SCANNER_GUI_HOSTS
+from triage.policy import REFERENCE_HOSTS, SCANNER_GUI_HOSTS
 
 MAX_PAGES = 2
 MAX_HOSTS = 40
@@ -57,7 +57,7 @@ def example_pages(request: IssueRequest, domain: str) -> list[str]:
     pages: list[str] = []
     for url in extracted_urls(text):
         host = (urlsplit(url).hostname or "").lower()
-        skipped = NOT_EXAMPLE_PAGE_HOSTS | SCANNER_GUI_HOSTS
+        skipped = REFERENCE_HOSTS | SCANNER_GUI_HOSTS
         if not has_public_suffix(host) or _within(host, domain) or is_notification_url(url):
             continue
         if any(_within(host, other) for other in skipped):

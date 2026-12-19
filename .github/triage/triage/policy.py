@@ -71,13 +71,14 @@ SCANNER_GUI_HOSTS = {
     "sitesafety.trendmicro.com",
 }
 
-NOT_EXAMPLE_PAGE_HOSTS = {
+REFERENCE_HOSTS = {
     "github.com",
     "githubusercontent.com",
     "lists.zachlagden.uk",
     "rdap.org",
     "rdap.verisign.com",
     "web.archive.org",
+    "pi-hole.net",
 }
 
 PLATFORM_ALLOW_EXCEPTIONS = {
