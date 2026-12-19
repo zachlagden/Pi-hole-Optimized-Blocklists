@@ -5,7 +5,7 @@ from urllib.parse import urldefrag, urlsplit
 
 from triage.email_reply import is_notification_url
 from triage.evidence import Evidence
-from triage.issue_form import NO_RESPONSE, parse_sections
+from triage.issue_form import NO_RESPONSE, domain_source_text, parse_sections
 from triage.listing import listing_status
 from triage.live import URL_RE, content_outcome
 from triage.page_hosts import describe as describe_page
@@ -72,6 +72,8 @@ def collect(
         observations.append(Observation(identifier, kind, source, fact, supports, image, usable_target_content, public, publishable))
 
     add("target.host", "bot_measurement", "validated review target", evidence.domain, public=f"Reviewed host: {evidence.domain}.")
+    if note := domain_source_text(evidence.request):
+        add("target.source", "bot_measurement", "domain extraction from the issue text", note)
     if evidence.domain in SHARED_PATH_HOSTS or evidence.domain == evidence.platform:
         add("scope.restriction", "bot_measurement", "project shared-host policy",
             f"{evidence.domain} serves unrelated users; a domain-wide block is prohibited.", ("decline",))

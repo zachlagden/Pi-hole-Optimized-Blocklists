@@ -9,6 +9,7 @@ from triage.observations import probe_name
 from triage.live import cloaking_outcome
 from triage.publication_safety import trim_sentences
 from triage.github_api import MARKER
+from triage.issue_form import domain_source_text
 from triage.signals import NOTE, TOWARD_ALLOW, TOWARD_BLOCK, Signal
 from triage.signals import provider_flags as _provider_flags
 from triage.signals import registered_on
@@ -250,6 +251,8 @@ def comment_markdown(
         f"Request: **{action}**. This report collects evidence for the maintainer. It does not change any list.",
         "",
     ]
+    if note := domain_source_text(request):
+        lines += [safe(note, 600), ""]
     if history and len(history) > 1:
         lines += _section("Triage history", [safe(entry, 300) for entry in history])
     lines += label_lines(label_notes)

@@ -9,8 +9,8 @@ from pathlib import Path
 from typing import TypeVar
 
 from triage import (
-    ai_review, command_runner, dns_chain, lint, live, page_hosts, published, render, reputation, rerun, scheduled,
-    screenshot, signals, titles, wayback,
+    ai_review, command_runner, dns_chain, domain_extraction, lint, live, page_hosts, published, render, reputation, rerun,
+    scheduled, screenshot, signals, titles, wayback,
 )
 from triage.coverage import build_coverage
 from triage.discord import Discord, ai_failure_field, plain_embed, triage_embed
@@ -103,10 +103,14 @@ def gather(request: IssueRequest, repo_root: Path, github: GitHub, options: argp
 
 
 def invalid_domain_comment(request: IssueRequest, state: TriageState) -> str:
-    raw = render.safe(request.raw_domain, 120) or "nothing"
+    raw = render.safe(request.raw_domain, 120)
+    held = f"the domain field holds `{raw}`" if raw else "the domain field is empty"
+    named = ", ".join(f"`{domain}`" for domain in request.domain_candidates[:5])
+    rest = f"the rest of the issue names more than one domain ({named})" if named else "the rest of the issue names no domain it could use"
     return (
-        f"{render.MARKER}\nThe triage bot could not read a valid domain from this issue (it found: `{raw}`). "
-        "Please edit the domain field so it holds a single domain such as `example.com`, without a path.\n"
+        f"{render.MARKER}\nThanks for the report. The triage bot could not tell which domain it is about: {held}, and {rest}.\n\n"
+        "Please reply with the exact domain, or edit the issue so the domain field holds it, such as `example.com` "
+        "with no `https://` and no path. The triage runs again when you do.\n"
         + state.to_marker()
     )
 
@@ -129,12 +133,15 @@ def write_dry_run(options, number: int, comment: str | None, embed: dict, png: b
 
 def ai_failures(
     classification: ai_review.Classification | None, review: ai_review.Review | None = None, title: titles.TitlePlan | None = None,
+    extraction: domain_extraction.Extraction | None = None,
 ) -> list[str]:
     failures = []
     if classification and classification.error:
         failures.append(f"Issue classification: {classification.error}")
     if title and title.error:
         failures.append(f"Issue title: {title.error}")
+    if extraction and extraction.error:
+        failures.append(f"Domain extraction: {extraction.error}")
     if review and review.error:
         failures.append(f"Issue review: {review.error}")
     return failures
@@ -200,8 +207,12 @@ def run_issue(options: argparse.Namespace) -> int:
         embed = plain_embed(request.number, title.shown, issue["html_url"], "other", request.body[:1500])
         failures = ai_failures(classification, title=title)
         return deliver(github, discord, options, request.number, None, embed, None, merge(type_plan, impact_plan), None, failures, title)
+    extraction = None
     if request.domain is None:
-        return run_invalid_domain(github, discord, options, issue, request, classification, type_plan, previous, title)
+        extraction = domain_extraction.extract(request, Path(options.repo_root), api_key, previous.domain if previous else "")
+        domain_extraction.apply(request, extraction)
+    if request.domain is None:
+        return run_invalid_domain(github, discord, options, issue, request, classification, type_plan, previous, title, extraction)
     evidence = gather(request, Path(options.repo_root), github, options)
     found = signals.collect(evidence, today)
     bar = signals.evidence_bar(evidence) if request.kind == "block" else None
@@ -215,18 +226,22 @@ def run_issue(options: argparse.Namespace) -> int:
     embed = triage_embed(evidence, review, issue["html_url"], today)
     text = rerun.rerun_text(previous, state, options.trigger) if previous else None
     png = evidence.capture.png if evidence.capture else None
-    return deliver(github, discord, options, request.number, comment, embed, png, plan, text, ai_failures(classification, review, title), title)
+    failures = ai_failures(classification, review, title, extraction)
+    return deliver(github, discord, options, request.number, comment, embed, png, plan, text, failures, title)
 
 
-def run_invalid_domain(github, discord, options, issue, request, classification, type_plan, previous, title: titles.TitlePlan) -> int:
+def run_invalid_domain(
+    github, discord, options, issue, request, classification, type_plan, previous, title: titles.TitlePlan,
+    extraction: domain_extraction.Extraction | None = None,
+) -> int:
     current = {label["name"] for label in issue["labels"]}
-    embed = plain_embed(request.number, title.shown, issue["html_url"], request.kind, "No valid domain in the issue. Asked the reporter to fix it.")
+    embed = plain_embed(request.number, title.shown, issue["html_url"], request.kind, "No domain could be read from the form field or the issue text. Asked the reporter for it.")
     impact_plan = plan_impact(current, classification.impact, classification.impact_reason) if classification else LabelPlan()
     needs_info = LabelPlan() if NEEDS_INFO in current else LabelPlan(add={NEEDS_INFO}, notes=["needs info: no valid domain in the issue"])
     state = rerun.next_state(request, previous, ai_review.Review(recommendation="needs_info", confidence="high"), options.trigger, [])
     titles.record(state, title)
     plan = merge(type_plan, impact_plan, needs_info)
-    failures = ai_failures(classification, title=title)
+    failures = ai_failures(classification, title=title, extraction=extraction)
     return deliver(github, discord, options, request.number, invalid_domain_comment(request, state), embed, None, plan, None, failures, title)
 
 

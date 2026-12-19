@@ -31,6 +31,24 @@ class IssueRequest:
     evidence: str = ""
     details: str = ""
     thread: list = field(default_factory=list)
+    domain_source: str = ""
+    other_domains: list[str] = field(default_factory=list)
+    domain_candidates: list[str] = field(default_factory=list)
+
+
+def domain_source_text(request: IssueRequest) -> str:
+    if not request.domain_source or not request.domain:
+        return ""
+    field_text = " ".join(request.raw_domain.split())[:80]
+    held = f'held "{field_text}", which is not a domain' if field_text else "was empty"
+    if request.domain_source == "ai":
+        others = f" It also named {', '.join(request.other_domains)}." if request.other_domains else ""
+        how = f"the AI read the issue text and named {request.domain} as the host this report is about.{others}"
+    elif request.domain_source == "earlier triage":
+        how = f"the bot kept {request.domain}, the host its earlier triage of this issue took from the issue text."
+    else:
+        how = f"the bot took {request.domain} from the issue text, the only domain it names."
+    return f"The form's domain field {held}, so {how} Check that it is the right host before acting on this report."
 
 
 def parse_sections(body: str) -> dict[str, str]:
