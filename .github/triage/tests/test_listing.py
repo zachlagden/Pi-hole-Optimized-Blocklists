@@ -109,7 +109,7 @@ def test_arcaleus_dropped_from_feeds_and_lists_is_clear_with_a_close_step() -> N
     assert not any(status.summary in signal.text for signal in found)
     assert verdict.build(item, found).next_step == "Reply that updating gravity (pihole -g) clears it, and close."
     status_observation = next(o for o in observations.collect(item, date(2026, 12, 19)) if o.id == "listing.status")
-    assert status_observation.kind == "bot_measurement" and status_observation.supports == ("decline",)
+    assert status_observation.kind == "bot_measurement" and status_observation.supports == ("already_handled",)
     report = render.comment_markdown(item, found, None, None, [])
     assert "- **Listing status:** Not blocked by this project now: no feed or custom list has arcaleus.com now" in report
     assert "- **Suggested next step:** Reply that updating gravity (pihole -g) clears it, and close." in report
@@ -184,7 +184,7 @@ def test_block_request_for_a_published_host_reads_as_already_blocked() -> None:
     assert status is not None and status.state == LISTED and status.handled
     assert status.summary == "Already blocked: spam404 list fcheats.com, and it is in all_domains.txt in the lists published on 2026-12-13."
     assert verdict.build(item, signals.collect(item, date(2026, 12, 19))).next_step == "Reply that the lists already block it, and close."
-    assert next(o for o in observations.collect(item) if o.id == "listing.status").supports == ("decline",)
+    assert next(o for o in observations.collect(item) if o.id == "listing.status").supports == ("already_handled",)
 
 
 def test_block_request_covered_by_another_category_is_not_marked_handled() -> None:
@@ -205,16 +205,30 @@ def test_block_request_states_without_a_listing() -> None:
     assert pending is not None and pending.handled and "joins them at the next weekly build" in pending.summary
 
 
-def test_listing_status_lets_a_decline_keep_high_confidence() -> None:
+def test_listing_status_lets_already_handled_keep_high_confidence() -> None:
+    item = evidence("arcaleus.com")
+    review = ai_review.Review(
+        recommendation="already_handled", confidence="high", observations=observations.collect(item, date(2026, 12, 19)),
+        reason_observation_ids=["listing.status"], supporting_observation_ids=["listing.status"],
+    )
+    published_review = ai_review.for_publication(review)
+    assert published_review.recommendation == "already_handled" and published_review.confidence == "high"
+    assert published_review.reasons[0].startswith("Not blocked by this project now")
+    assert not published_review.suggested_entry and not published_review.questions
+    assert "listing.status" in ai_review.SYSTEM_PROMPT
+    block = "\n".join(render._review_block(published_review))
+    assert "**Suggests:** no change needed, the lists already do what this issue asks (high confidence)" in block
+    assert "What the site is" not in block
+
+
+def test_a_decline_no_longer_rests_on_the_listing_status() -> None:
     item = evidence("arcaleus.com")
     review = ai_review.Review(
         recommendation="decline", confidence="high", observations=observations.collect(item, date(2026, 12, 19)),
         reason_observation_ids=["listing.status"], supporting_observation_ids=["listing.status"],
     )
     published_review = ai_review.for_publication(review)
-    assert published_review.recommendation == "decline" and published_review.confidence == "high"
-    assert published_review.reasons[0].startswith("Not blocked by this project now")
-    assert "listing.status" in ai_review.SYSTEM_PROMPT
+    assert published_review.recommendation == "needs_info" and published_review.confidence == "low"
 
 
 def test_gather_checks_the_published_lists_for_the_host_and_its_apex(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

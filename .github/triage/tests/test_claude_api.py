@@ -1,5 +1,6 @@
 import argparse
 import json
+import re
 from collections.abc import Callable
 from contextlib import nullcontext
 from datetime import date
@@ -20,6 +21,7 @@ from triage.evidence import Evidence
 from triage.github_api import GitHub, ReadOnlyViolation, ThreadComment
 from triage.issue_form import IssueRequest, from_issue
 from triage.live import Fetch
+from triage.publication_safety import QUESTION_TEXT, SAFE_QUESTION
 from triage.reputation import VirusTotal
 from triage.screenshot import Capture
 from triage.state import TriageState
@@ -28,8 +30,8 @@ FAKE_KEY = "fictional-anthropic-key-0000"
 REPO = Path(__file__).resolve().parents[3]
 REVIEW_REPLY = {
     "recommendation": "needs_info", "confidence": "low", "impact": "low", "suggested_entry": "",
-    "questions_for_reporter": [], "reason_observation_ids": ["target.host", "vt.0"],
-    "site_observation_ids": ["vt.0"], "supporting_observation_ids": [], "visual_findings": [],
+    "questions": [], "reason_observation_ids": ["target.host", "vt.0"],
+    "site_observation_ids": ["vt.0", "browser.text"], "supporting_observation_ids": [], "visual_findings": [],
 }
 Handler = Callable[[httpx2.Request], httpx2.Response]
 
@@ -108,18 +110,26 @@ def test_review_sends_structured_request_and_reads_past_a_thinking_block(
     item.capture = Capture(png(), "Acme page text", "https://example.com/", status=200, outcome="rendered")
     review = ai_review.review(item, "", FAKE_KEY, today=date(2031, 4, 11))
     assert review.error is None and review.recommendation == "needs_info" and review.confidence == "low"
-    assert "VirusTotal example.com" in review.site
+    assert review.site == "Website text, unverified: Acme page text" and review.site_observation_ids == ["browser.text"]
     assert_request_shape(api, ai_review.SYSTEM_PROMPT, "medium", ai_review.REVIEW_SCHEMA, 16000)
     assert api.timeouts == [120.0]
     content = api.body["messages"][0]["content"]
     assert [part["type"] for part in content] == ["text", "image", "text", "text"]
     assert "browser.image" in content[0]["text"]
     assert content[1]["source"]["type"] == "base64" and content[1]["source"]["media_type"] == "image/png"
-    assert "<observations>" in content[2]["text"] and "<untrusted source=\"issue\">" in content[2]["text"]
+    assert "<observations>" in content[2]["text"] and "<untrusted source=\"issue form\">" in content[2]["text"]
+    assert content[2]["text"].index("<observations>") < content[2]["text"].index("<signals>") < content[2]["text"].index("<untrusted")
+    assert content[3]["text"] == (
+        "Issue #7 is a request to block example.com in the malicious category. "
+        "Review it for the maintainer from the evidence above."
+    )
     assert "Reporter sentence that must stay in the user turn" in content[2]["text"]
     assert "Reporter sentence" not in api.body["system"] and "Acme page text" not in api.body["system"]
     output = capsys.readouterr().out.splitlines()
-    assert output == ["ai usage: call=review model=claude-haiku-5-5 effort=medium input_tokens=1234 output_tokens=56 stop_reason=end_turn"]
+    assert output == [
+        "ai usage: call=review model=claude-haiku-5-5 effort=medium input_tokens=1234 output_tokens=56 stop_reason=end_turn",
+        "ai review: model recommendation=needs_info confidence=low published=needs_info confidence=low",
+    ]
 
 
 def test_review_schema_names_every_key_the_parser_reads() -> None:
@@ -127,8 +137,10 @@ def test_review_schema_names_every_key_the_parser_reads() -> None:
     properties: Any = schema["properties"]
     required: Any = schema["required"]
     assert schema["additionalProperties"] is False
-    assert set(REVIEW_REPLY) == set(required)
-    assert set(properties) - set(REVIEW_REPLY) == {"site", "impact_reason", "reasons"}
+    assert set(REVIEW_REPLY) == set(required) == set(properties)
+    assert not {"site", "impact_reason", "reasons", "questions_for_reporter"} & set(properties)
+    assert properties["questions"]["items"]["enum"] == sorted(QUESTION_TEXT)
+    assert "already_handled" in properties["recommendation"]["enum"]
     assert properties["recommendation"]["enum"] == sorted(ai_review.RECOMMENDATIONS)
     assert properties["confidence"]["enum"] == sorted(ai_review.CONFIDENCES)
     assert properties["visual_findings"]["items"]["properties"]["finding"]["enum"] == sorted(ai_review.VISUAL_FINDINGS)
@@ -144,7 +156,7 @@ def test_schema_shape_does_not_replace_post_validation(monkeypatch: pytest.Monke
 
 
 def test_classification_uses_the_low_effort_schema(monkeypatch: pytest.MonkeyPatch) -> None:
-    reply = {"type": "whitelist", "type_reason": "A false positive.", "impact": "medium", "impact_reason": "An established shop."}
+    reply = {"type": "whitelist", "impact": "medium"}
     api = FakeApi(monkeypatch, replying(reply))
     result = ai_review.classify("Unblock shop.example", "It is blocked", ["blocklist"], FAKE_KEY)
     assert (result.type, result.impact, result.error) == ("whitelist", "medium", None)
@@ -181,7 +193,7 @@ def test_new_blocks_review_uses_the_medium_effort_schema(monkeypatch: pytest.Mon
     verdicts = fp_review.review(blocks, "", FAKE_KEY)
     assert verdicts == {"shop.example": fp_review.Verdict("likely_fp", "An ordinary shop."),
                         "odd.example": fp_review.Verdict("unclear", "The page did not load.")}
-    assert_request_shape(api, fp_review.PROMPT, "medium", fp_review.SCHEMA, 16000)
+    assert_request_shape(api, fp_review.PROMPT, "low", fp_review.SCHEMA, 16000)
 
 
 @pytest.mark.parametrize("response,kind,detail", [
@@ -377,7 +389,7 @@ def test_failed_ai_calls_ping_discord_and_stay_out_of_the_public_report(monkeypa
 def test_a_working_review_adds_no_failure_field(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     def handler(request: httpx2.Request) -> httpx2.Response:
         classify = json.loads(request.content)["system"] == ai_review.CLASSIFY_PROMPT
-        reply = {"type": "blocklist", "type_reason": "A block request.", "impact": "low", "impact_reason": "Small."}
+        reply = {"type": "blocklist", "impact": "low"}
         return httpx2.Response(200, json=message(reply if classify else REVIEW_REPLY))
 
     FakeApi(monkeypatch, handler)
@@ -638,3 +650,49 @@ def test_the_previous_provider_is_named_nowhere() -> None:
         if retired in text.lower():
             named.append(str(path.relative_to(REPO)))
     assert named == []
+
+
+def test_classification_schema_asks_only_for_what_the_code_uses() -> None:
+    assert set(cast_properties(ai_review.CLASSIFY_SCHEMA)) == {"type", "impact"}
+    assert set(cast_properties(ai_review.USEFUL_SCHEMA)) == {"useful", "reason"}
+    assert set(cast_properties(ai_review.AUDIENCE_SCHEMA)) == {"audience"}
+
+
+def cast_properties(schema: dict[str, object]) -> dict[str, Any]:
+    properties: Any = schema["properties"]
+    return dict(properties)
+
+
+def test_prompts_leave_the_output_format_to_the_schema() -> None:
+    prompts = [ai_review.SYSTEM_PROMPT, ai_review.USEFUL_PROMPT, ai_review.CLASSIFY_PROMPT, ai_review.REPORTER_PROMPT]
+    for prompt in prompts:
+        assert "JSON" not in prompt and "<output_format>" not in prompt
+        assert not re.search(r"\b(?:NEVER|ALWAYS|MUST|NOT|IMPORTANT)\b", prompt)
+    for legacy in ("impact_reason", "questions_for_reporter", '"site"', '"reasons"'):
+        assert legacy not in ai_review.SYSTEM_PROMPT
+
+
+def test_review_prompt_names_the_feeds_from_policy() -> None:
+    for name in ("badmojr_1hosts_lite", "phishing_army", "hagezi_tif_full", "curbengh_phishing"):
+        assert name in ai_review.SYSTEM_PROMPT
+    assert ".example" in ai_review.SYSTEM_PROMPT and "already_handled" in ai_review.SYSTEM_PROMPT
+
+
+def test_question_topics_become_fixed_wording(monkeypatch: pytest.MonkeyPatch) -> None:
+    reply = REVIEW_REPLY | {"questions": ["serving_hostnames", "invented_topic", "serving_hostnames"]}
+    FakeApi(monkeypatch, replying(reply))
+    review = ai_review.review(evidence(), "", FAKE_KEY, today=date(2031, 4, 11))
+    assert review.questions == [QUESTION_TEXT["serving_hostnames"]]
+    assert ai_review.for_publication(review).questions == review.questions
+    FakeApi(monkeypatch, replying(REVIEW_REPLY))
+    assert ai_review.review(evidence(), "", FAKE_KEY, today=date(2031, 4, 11)).questions == [SAFE_QUESTION]
+
+
+def test_signals_reach_the_model_and_the_scanner_bar_stays_out_of_tracking_requests() -> None:
+    item = evidence()
+    text = ai_review._user_content(item, images={}, today=date(2031, 4, 11))[0]["text"]
+    assert "<signals>" in text and "Scanner and threat-intel corroboration not met" in text
+    item.request.category = "tracking"
+    content = ai_review._user_content(item, images={}, today=date(2031, 4, 11))
+    assert "Scanner and threat-intel corroboration" not in content[0]["text"]
+    assert content[1]["text"].startswith("Issue #7 is a request to block example.com in the tracking category.")

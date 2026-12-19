@@ -8,7 +8,6 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 from evals.snapshot import HERE, REPO, SNAPSHOTS, all_issue_numbers, issue_as_filed
@@ -219,7 +218,7 @@ def fp_review_set(data: dict[str, Any], api_key: str) -> list[dict[str, Any]]:
     try:
         reply = ai_review._call_json(
             "new-blocks-review", fp_review.PROMPT, fp_review.batch_content(data["items"]), fp_review.SCHEMA, api_key,
-            "medium", ai_review.REVIEW_MAX_TOKENS,
+            getattr(fp_review, "EFFORT", "medium"), ai_review.REVIEW_MAX_TOKENS,
         )
     except ai_review.AIUnavailable as failure:
         return [{"id": domain, "expected": expected, "got": "", "correct": False, "error": str(failure), "refusal": failure.kind == "refusal"} for domain, expected in data["expected"].items()]
@@ -270,7 +269,7 @@ def record_spend(name: str, total: dict[str, Any]) -> float:
     path = RESULTS / "spend.csv"
     new = not path.exists()
     with path.open("a", newline="") as handle:
-        writer = csv.writer(handle)
+        writer = csv.writer(handle, lineterminator="\n")
         if new:
             writer.writerow(["when", "run", "calls", "input_tokens", "output_tokens", "usd"])
         writer.writerow([datetime.now(UTC).strftime("%Y-%m-%dT%H:%MZ"), name, total["calls"], total["input_tokens"], total["output_tokens"], total["usd"]])
@@ -286,7 +285,7 @@ def spent() -> float:
         return sum(float(row["usd"]) for row in csv.DictReader(handle))
 
 
-def run(name: str, review_effort: str, small_effort: str | None, only: set[str], workers: int, issues: set[int] | None) -> int:
+def run(name: str, review_effort: str | None, small_effort: str | None, only: set[str], workers: int, issues: set[int] | None) -> int:
     api_key = os.environ.get("ANTHROPIC_API_KEY", "")
     if not api_key:
         print("ANTHROPIC_API_KEY is not set.")
@@ -294,7 +293,7 @@ def run(name: str, review_effort: str, small_effort: str | None, only: set[str],
     if spent() >= SPEND_LIMIT_USD:
         print(f"Recorded spend has reached ${SPEND_LIMIT_USD:.2f}. Stopping.")
         return 2
-    efforts = {"review": review_effort} | ({"small": small_effort} if small_effort else {})
+    efforts = ({"review": review_effort} if review_effort else {}) | ({"small": small_effort} if small_effort else {})
     install(efforts)
     cases = json.loads((HERE / "cases.json").read_text())
     small = json.loads((HERE / "small_sets.json").read_text())

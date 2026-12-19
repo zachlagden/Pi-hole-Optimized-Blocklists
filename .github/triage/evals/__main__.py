@@ -12,7 +12,7 @@ def main(argv: list[str]) -> int:
     snap.add_argument("--refresh", action="store_true")
     runner = sub.add_parser("run", help="run the prompts in the working tree against the snapshots and score them")
     runner.add_argument("--name", required=True)
-    runner.add_argument("--effort", default="medium", choices=["low", "medium", "high"])
+    runner.add_argument("--effort", default=None, choices=["low", "medium", "high"])
     runner.add_argument("--small-effort", default=None, choices=["low", "medium", "high"])
     runner.add_argument("--only", default=",".join(run.SETS))
     runner.add_argument("--issue", type=int, action="append")
