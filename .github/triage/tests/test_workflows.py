@@ -1,5 +1,7 @@
 import asyncio
+import os
 import socket
+import subprocess
 from pathlib import Path
 from typing import Any, cast
 
@@ -125,6 +127,121 @@ def test_offline_ci_runs_frozen_tests_for_prs_and_main_pushes() -> None:
     assert not action_steps(job, "actions/cache/restore")
     assert "secrets." not in str(job)
     assert "playwright install" not in str(job)
+
+
+def test_generated_lists_job_runs_only_for_pull_requests_without_credentials() -> None:
+    content = workflow("pr-checks.yml")
+    assert "pull_request_target" not in content["on"]
+    job = content["jobs"]["generated-lists"]
+    assert job["if"] == "github.event_name == 'pull_request'"
+    assert "permissions" not in job
+    checkout = action_steps(job, "actions/checkout")[0]
+    assert checkout["with"] == {"fetch-depth": "2", "persist-credentials": "false"}
+    assert "secrets." not in str(job) and "github.token" not in str(job)
+    guard = named_step(job, "Refuse changes under lists/")
+    assert guard["env"] == {"NEW_ISSUE_URL": "${{ github.server_url }}/${{ github.repository }}/issues/new"}
+    assert "${{" not in guard["run"]
+    assert "git diff --no-renames --name-only HEAD^1 HEAD -- lists/" in guard["run"]
+    for template in ("false-positive.yml", "block-domain.yml"):
+        assert (REPO / ".github" / "ISSUE_TEMPLATE" / template).is_file()
+        assert f"?template={template}" in guard["run"]
+
+
+def git(repo: Path, *args: str) -> None:
+    identity = {"NAME": "Sam Example", "EMAIL": "sam@example.com"}
+    env = {
+        "PATH": os.environ["PATH"],
+        "HOME": str(repo),
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        **{f"GIT_{role}_{key}": value for role in ("AUTHOR", "COMMITTER") for key, value in identity.items()},
+    }
+    subprocess.run(["git", *args], cwd=repo, env=env, check=True, capture_output=True)
+
+
+def commit_file(repo: Path, name: str, text: str) -> None:
+    path = repo / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    git(repo, "add", "--", name)
+    git(repo, "commit", "-m", f"change {name}")
+
+
+def merged_pull_request(repo: Path, changes: dict[str, str | None]) -> None:
+    repo.mkdir()
+    git(repo, "init", "-b", "main")
+    commit_file(repo, "lists/all_domains.txt", "pointer one\n")
+    commit_file(repo, "lists/nsfw.txt", "pointer one\n")
+    commit_file(repo, "custom/malicious.txt", "shop.example\n")
+    git(repo, "checkout", "-b", "contribution")
+    for name, text in changes.items():
+        if text is None:
+            git(repo, "rm", "--", name)
+            git(repo, "commit", "-m", f"remove {name}")
+        else:
+            commit_file(repo, name, text)
+    git(repo, "checkout", "main")
+    commit_file(repo, "lists/all_domains.txt", "pointer two\n")
+    git(repo, "merge", "--no-ff", "-m", "merge contribution", "contribution")
+
+
+def run_lists_guard(repo: Path, summary: Path) -> subprocess.CompletedProcess[str]:
+    script = named_step(workflow("pr-checks.yml")["jobs"]["generated-lists"], "Refuse changes under lists/")["run"]
+    env = {
+        "PATH": os.environ["PATH"],
+        "HOME": str(repo),
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "NEW_ISSUE_URL": "https://github.com/acme/lists/issues/new",
+        "GITHUB_STEP_SUMMARY": str(summary),
+    }
+    return subprocess.run(["bash", "-e", "-c", script], cwd=repo, env=env, capture_output=True, text=True)
+
+
+def test_lists_guard_passes_when_only_main_changed_lists(tmp_path: Path) -> None:
+    repo, summary = tmp_path / "repo", tmp_path / "summary.md"
+    merged_pull_request(repo, {"custom/malicious.txt": "shop.example\nscam.example\n", "whitelist.txt": "bank.example\n"})
+    result = run_lists_guard(repo, summary)
+    assert result.returncode == 0, result.stderr
+    assert "changes nothing under lists/" in result.stdout
+    assert not summary.exists()
+
+
+@pytest.mark.parametrize(
+    ("changes", "changed"),
+    [
+        ({"lists/nsfw.txt": "pointer three\n"}, "lists/nsfw.txt"),
+        ({"lists/nsfw.txt": None}, "lists/nsfw.txt"),
+        ({"custom/malicious.txt": "scam.example\n", "lists/notes/readme.md": "note\n"}, "lists/notes/readme.md"),
+    ],
+)
+def test_lists_guard_fails_when_the_pull_request_changes_lists(
+    tmp_path: Path, changes: dict[str, str | None], changed: str,
+) -> None:
+    repo, summary = tmp_path / "repo", tmp_path / "summary.md"
+    merged_pull_request(repo, changes)
+    result = run_lists_guard(repo, summary)
+    assert result.returncode == 1
+    error = next(line for line in result.stdout.splitlines() if line.startswith("::error "))
+    report = summary.read_text()
+    for text in (error, report):
+        assert "build output" in text and "weekly build overwrites them" in text
+        assert "https://github.com/acme/lists/issues/new?template=false-positive.yml" in text
+        assert "https://github.com/acme/lists/issues/new?template=block-domain.yml" in text
+        assert "custom/<category>.txt" in text
+    assert changed in result.stdout.splitlines()
+    assert changed in report.splitlines()
+    assert "custom/malicious.txt" not in report
+
+
+def test_lists_guard_fails_closed_without_a_merge_parent(tmp_path: Path) -> None:
+    repo, summary = tmp_path / "repo", tmp_path / "summary.md"
+    repo.mkdir()
+    git(repo, "init", "-b", "main")
+    commit_file(repo, "lists/all_domains.txt", "pointer\n")
+    result = run_lists_guard(repo, summary)
+    assert result.returncode not in (0, 1)
+    assert not summary.exists()
 
 
 def test_held_build_never_mutates_or_publishes_lists() -> None:

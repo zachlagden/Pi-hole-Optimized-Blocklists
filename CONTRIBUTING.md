@@ -44,6 +44,7 @@ Please share only minimal, redacted evidence you have already observed. Remove p
 - `blocklists.conf` holds URLs to upstream blocklist sources (`url|name|category`, with an optional fourth field `abp` to keep a source's `||domain^` rules)
 - The optimizer binary runs weekly, downloads all sources (including the custom lists via raw GitHub URL), and produces the deduplicated output in `lists/`
 - `lists/*.txt` are generated files tracked with Git LFS — **do not edit these directly**
+- A pull request that changes any file under `lists/` fails its checks. The weekly build overwrites those files, and a hand-edited Git LFS pointer breaks the download. To unblock a domain, open a **False Positive Report**. To block one, open a **Block Domain** issue or edit `custom/<category>.txt`.
 
 Merging a PR changes the configuration, not the published lists immediately. Publication waits for a successful optimizer rebuild that consumes the merged configuration (normally Sunday midnight UTC, or a maintainer-triggered run selecting `main`). A queued rebuild is not a publication confirmation, and a held build keeps the previous lists. The production publishing job is main-only; branch/PR checks use the offline CI.
 
@@ -83,7 +84,7 @@ If you want to contribute directly rather than through an issue:
 - Write a clear title following conventional commit format
 - Fill in the PR template
 - Reference the related issue where applicable (`Closes #123`)
-- Automated checks run on every PR. They reject malformed or duplicate entries, whitelist entries that would allow every site on a shared hosting platform such as `github.io`, and new sources that fail to download
+- Automated checks run on every PR. They reject malformed or duplicate entries, whitelist entries that would allow every site on a shared hosting platform such as `github.io`, new sources that fail to download, and any change under `lists/`
 - The maintainer reviews every PR before merging
 
 ## Offline triage tests
