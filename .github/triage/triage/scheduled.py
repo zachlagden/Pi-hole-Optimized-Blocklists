@@ -6,7 +6,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from triage import ai_review, buildcheck, fp_review, reputation, watch
-from triage.discord import Discord, report_embed
+from triage.discord import AI_SKIPPED_NOTICE, Discord, report_embed
 from triage.github_api import GitHub
 from triage.repo_ops import RepoOps
 
@@ -40,7 +40,11 @@ def run_buildcheck(options: argparse.Namespace, discord: Discord | None) -> int:
 
 def apply_review(report: buildcheck.BuildReport) -> None:
     api_key = os.environ.get("ANTHROPIC_API_KEY")
-    if not api_key or not report.single_source:
+    if not api_key:
+        print(f"::warning::{AI_SKIPPED_NOTICE}", file=sys.stderr)
+        report.review_note = AI_SKIPPED_NOTICE + (" The new blocks above are unreviewed." if report.single_source else "")
+        return
+    if not report.single_source:
         return
     try:
         verdicts = fp_review.review(report.single_source, os.environ.get("VIRUSTOTAL_API_KEY", ""), api_key)

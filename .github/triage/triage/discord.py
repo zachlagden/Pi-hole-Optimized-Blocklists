@@ -8,6 +8,7 @@ from triage.evidence import Evidence
 from triage.github_api import Reporter
 
 COLOURS = {"block": 0xD9534F, "allow": 0x5CB85C, "other": 0x5BC0DE}
+AI_SKIPPED_NOTICE = "The AI review was skipped because no ANTHROPIC_API_KEY is configured."
 
 
 class Discord:

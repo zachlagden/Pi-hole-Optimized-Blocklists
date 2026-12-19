@@ -13,7 +13,7 @@ from triage import (
     scheduled, screenshot, signals, titles, wayback,
 )
 from triage.coverage import build_coverage
-from triage.discord import Discord, ai_failure_field, plain_embed, triage_embed
+from triage.discord import AI_SKIPPED_NOTICE, Discord, ai_failure_field, plain_embed, triage_embed
 from triage.domains import registrable, self_and_parents, shared_platform
 from triage.evidence import Evidence
 from triage.github_api import GitHub
@@ -147,12 +147,19 @@ def ai_failures(
     return failures
 
 
+def ai_key_missing(options: argparse.Namespace) -> bool:
+    return not getattr(options, "no_ai", False) and not os.environ.get("ANTHROPIC_API_KEY")
+
+
 def deliver(
     github: GitHub, discord: Discord | None, options, number: int, comment: str | None, embed: dict, png: bytes | None,
     plan: LabelPlan, text: str | None = None, failures: list[str] | None = None, title: titles.TitlePlan | None = None,
 ) -> int:
     if failures:
         embed.setdefault("fields", []).append(ai_failure_field(failures))
+    skipped = ai_key_missing(options)
+    if skipped:
+        print(f"::warning::{AI_SKIPPED_NOTICE}", file=sys.stderr)
     if options.dry_run:
         write_dry_run(options, number, comment, embed, png, plan, title)
         if failures:
@@ -170,7 +177,7 @@ def deliver(
     if discord:
         default = "Triage ran again on an issue." if options.rerun else "New issue needs your review."
         notice = " An AI call failed in this run. The details are in the embed below." if failures else ""
-        discord.send((text or default) + notice, embed, png, ping=True)
+        discord.send((text or default) + notice + (f"\n{AI_SKIPPED_NOTICE}" if skipped else ""), embed, png, ping=True)
     return 0
 
 
