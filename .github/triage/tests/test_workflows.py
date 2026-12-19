@@ -304,18 +304,21 @@ def test_dependency_upgrade_writes_only_from_a_job_that_runs_no_project_code() -
     job = content["jobs"]["pull-request"]
     assert job["needs"] == "upgrade"
     assert job["if"] == "needs.upgrade.outputs.changed == 'true'"
-    assert job["permissions"] == {"contents": "write", "pull-requests": "write"}
+    assert job["permissions"] == {}
     assert not action_steps(job, "actions/checkout") and not action_steps(job, "astral-sh/setup-uv")
     assert [step.get("uses", "").split("@")[0] for step in job["steps"]] == ["actions/download-artifact", ""]
-    publish = named_step(job, "Commit the lockfile and open the pull request")
-    assert publish["env"]["GH_TOKEN"] == "${{ github.token }}"
-    assert "secrets." not in str(job)
+    download, publish = job["steps"]
+    assert publish == named_step(job, "Commit the lockfile and open the pull request")
+    assert publish["env"]["GH_TOKEN"] == "${{ secrets.GH_PAT }}"
+    assert str(job).count("secrets.") == 1 and "github.token" not in str(job)
+    assert "secrets." not in str(download) and "token" not in str(download).lower()
     assert "${{" not in publish["run"]
     for forbidden in ("uv run", "uv sync", "python", "git config", "git commit", "git push"):
         assert forbidden not in publish["run"]
     notify = content["jobs"]["notify"]
     assert notify["needs"] == ["upgrade", "pull-request"] and notify["if"] == "failure()"
     assert "permissions" not in notify
+    assert "GH_PAT" not in str(notify) and "GH_PAT" not in str(content["jobs"]["upgrade"])
     assert "curl -fsS" in named_step(notify, "Ping on failure")["run"]
 
 
@@ -409,8 +412,8 @@ def test_upgrade_publisher_commits_on_the_tested_commit_and_opens_a_labelled_pul
     assert "labels[]=maintenance" in calls[8]["args"]
     assert "Updated acme-lib v1.0.0 -> v1.1.0" in body.splitlines()
     assert "[the upgrade run](https://github.com/acme/lists/actions/runs/1)" in body
-    assert "wait for approval" in body and "**Approve workflows to run**" in body
-    assert "starts no checks" not in body
+    assert "**PR checks** runs them again on this pull request" in body
+    assert "approval" not in body and "Approve workflows" not in body
     assert "https://github.com/acme/lists/actions/runs/1" in body
     assert summary == "Pull request #7 carries commit commit1.\n"
 

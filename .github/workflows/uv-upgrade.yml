@@ -78,9 +78,7 @@ jobs:
     if: needs.upgrade.outputs.changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      contents: write
-      pull-requests: write
+    permissions: {}
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -90,7 +88,7 @@ jobs:
       - name: Commit the lockfile and open the pull request
         working-directory: ${{ runner.temp }}/uv-upgrade
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GH_PAT }}
           BRANCH: chore/uv-lock-upgrade
           LOCK_PATH: .github/triage/uv.lock
           TITLE: 'chore(deps): upgrade triage dependencies'
@@ -119,7 +117,7 @@ jobs:
             cat changes.txt
             echo '```'
             echo
-            echo "The offline tests and the list checks passed with this lockfile in [the upgrade run]($RUN_URL). The checks on this pull request wait for approval, because a workflow opened it: choose **Approve workflows to run** to run them here. Merging without approval rests on the upgrade run, and the waiting **PR checks** run then shows as failed with no jobs."
+            echo "The offline tests and the list checks passed with this lockfile in [the upgrade run]($RUN_URL). **PR checks** runs them again on this pull request, as on any other."
           } > body.md
           number=$(gh api "$api/pulls?state=open&head=$GITHUB_REPOSITORY_OWNER:$BRANCH" --jq '.[0].number // empty')
           if [ -n "$number" ]; then
