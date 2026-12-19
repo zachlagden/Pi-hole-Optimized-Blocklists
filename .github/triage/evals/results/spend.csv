@@ -49,4 +49,4 @@ when,run,calls,input_tokens,output_tokens,usd
 2026-12-19T17:21Z,bases-v5-1,27,351609,19774,0.04505
 2026-12-19T17:22Z,bases-v5-2,27,351609,19861,0.04509
 2026-12-19T17:22Z,bases-v5-3,27,351609,19950,0.04514
-2026-12-19T17:40Z,prompt wording repeats on issues 112 52 35 and 179 (outside the runner),104,1281328,74660,0.16546
+2026-12-19T17:20Z,prompt wording repeats on issues 112 52 35 and 179 (outside the runner),104,1281328,74660,0.16546
