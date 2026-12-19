@@ -69,11 +69,14 @@ def test_only_trusted_cache_warming_saves_data_and_uv_caches() -> None:
         content = workflow(path.name)
         for job in content["jobs"].values():
             setups = action_steps(job, "astral-sh/setup-uv")
+            assert not action_steps(job, "actions/cache")
+            if not setups:
+                assert not action_steps(job, "actions/cache/save")
+                continue
             assert len(setups) == 1
             assert setups[0]["with"]["cache-dependency-glob"] == ".github/triage/uv.lock"
             trusted = path.name == "triage-cache.yml"
             assert setups[0]["with"]["save-cache"] == ("true" if trusted else "false")
-            assert not action_steps(job, "actions/cache")
             assert bool(action_steps(job, "actions/cache/save")) == trusted
 
 
