@@ -24,6 +24,7 @@ PROFILES = {
     "google referral": {**BROWSER_HEADERS, "User-Agent": DESKTOP_UA, "Referer": "https://www.google.com/"},
     "email link": {**BROWSER_HEADERS, "User-Agent": DESKTOP_UA, "Referer": "https://t.co/"},
 }
+NON_PUBLIC_DESTINATION = "unsafe or non-public destination"
 MAX_REDIRECTS = 8
 MAX_BODY = 2_000_000
 URL_RE = re.compile(r"(?<![\w:])(?:blob:)?https?://[^\s<>()\[\]\"'`*]+", re.IGNORECASE)
@@ -173,7 +174,7 @@ def bounded_get(client: httpx.Client, start: str, max_body: int = MAX_BODY, max_
             result.error = "request budget exhausted"
             return result
         if not safe_url(url):
-            result.error = "unsafe or non-public destination"
+            result.error = NON_PUBLIC_DESTINATION
             return result
         if time.monotonic() >= budget.deadline:
             result.error = "request budget exhausted"

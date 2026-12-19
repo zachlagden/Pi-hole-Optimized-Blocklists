@@ -202,7 +202,7 @@ def test_unusable_replies_become_the_no_ai_view_path_with_the_reason(
     review = ai_review.review(evidence(), "", FAKE_KEY, today=date(2031, 4, 11))
     assert review.error == f"{kind}: {detail}" and review.recommendation == ""
     state = rerun.next_state(evidence().request, None, review, "", [])
-    assert state.history[-1].endswith("first triage, suggested no AI view")
+    assert state.history[-1].endswith(": first triage, with no AI view.")
 
 
 def test_refusal_and_cut_off_reach_every_caller(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -362,7 +362,10 @@ def test_failed_ai_calls_ping_discord_and_stay_out_of_the_public_report(monkeypa
     for private in ("PaymentRequiredError", "402", "billing_error", "Fictional low credit balance", "The AI review failed", FAKE_KEY):
         assert private not in report
     [payload] = webhook.payloads
-    assert payload["content"] == "<@424242> New issue needs your review. An AI call failed in this run. The details are in the embed below."
+    assert payload["content"] == (
+        "<@424242> Block `example.com` as malicious.\n"
+        "New issue needs your review. An AI call failed in this run. The details are in the embed below."
+    )
     assert payload["allowed_mentions"] == {"users": ["424242"]}
     [failure] = [field for field in payload["embeds"][0]["fields"] if field["name"] == "AI calls that failed"]
     expected = "PaymentRequiredError: the API returned an error (HTTP 402, billing_error: Fictional low credit balance)"
@@ -382,7 +385,7 @@ def test_a_working_review_adds_no_failure_field(monkeypatch: pytest.MonkeyPatch,
     github, options = issue_run(monkeypatch, tmp_path, dry_run=False)
     assert cli.run_issue(options) == 0
     [payload] = webhook.payloads
-    assert payload["content"] == "<@424242> New issue needs your review."
+    assert payload["content"] == "<@424242> Block `example.com` as malicious.\nNew issue needs your review."
     names = [field["name"] for field in payload["embeds"][0]["fields"]]
     assert "AI view" in names and "AI calls that failed" not in names
     [report] = [write[2] for write in github.writes if write[0] == "report"]

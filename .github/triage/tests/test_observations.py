@@ -5,6 +5,7 @@ from triage.evidence import Evidence
 from triage.issue_form import IssueRequest
 from triage.live import Fetch
 from triage.observations import collect, model_text
+from triage.repo_state import RepoMatch
 from triage.reputation import Registration
 from triage.screenshot import Capture
 
@@ -51,10 +52,39 @@ def test_unfetched_links_and_attachments_are_uninspected() -> None:
                                               status="blocked", text="", image=None)])
     observations = collect(item)
     uninspected = [observation.fact for observation in observations if observation.id.startswith("link.")]
-    assert len(uninspected) == 2
-    assert any("images.example/capture.png" in fact for fact in uninspected)
+    assert uninspected == ["Uninspected link/attachment: https://report.example/report"]
+    material = next(observation for observation in observations if observation.id == "material.0")
+    assert "images.example/capture.png" in material.fact and "uninspected content" in material.fact
+    mentions = [observation.id for observation in observations
+                if observation.id.startswith(("link.", "material.")) and "images.example/capture.png" in observation.fact]
+    assert mentions == ["material.0"]
     assert not any("example.com/page" in fact for fact in uninspected)
-    assert any("uninspected content" in observation.fact for observation in observations if observation.id == "material.0")
+
+
+def test_an_unavailable_material_is_one_observation_not_two() -> None:
+    item = evidence()
+    item.request.body = "See https://docs.example/guide#section and https://router.example/admin and https://scan.example/result"
+    setattr(item, "materials", [
+        SimpleNamespace(kind="corroboration", url="https://docs.example/guide", source="issue body", status=200,
+                        outcome="unavailable", text="", image=None, error="response exceeds byte or time limit"),
+        SimpleNamespace(kind="scanner", url="https://scan.example/result", source="issue body", status=None,
+                        outcome="not fetched", text="", image=None, error=None),
+    ])
+    observations = collect(item)
+    assert [o.id for o in observations if o.id.startswith("material.")] == ["material.0", "material.1"]
+    assert [o.fact for o in observations if o.id.startswith("link.")] == ["Uninspected link/attachment: https://router.example/admin"]
+
+
+def test_repository_matches_name_the_file_the_line_and_the_entry() -> None:
+    item = evidence()
+    item.request.kind = "allow"
+    item.whitelist = [RepoMatch("whitelist.txt", 1027, "shop.example", "exact")]
+    item.custom = [RepoMatch("custom/malicious.txt", 12, "||example.com^", "subdomain of example.com")]
+    facts = {observation.id: observation for observation in collect(item)}
+    assert facts["repo.allow.0"].fact == "Already allowed by whitelist.txt line 1027: shop.example (exact)."
+    assert facts["repo.block.0"].fact == "Already blocked by custom/malicious.txt line 12: ||example.com^ (subdomain of example.com)."
+    assert facts["repo.allow.0"].public_fact() == "Already allowed by whitelist.txt line 1027: shop.example (exact)."
+    assert "Already allowed by shop.example at line" not in facts["repo.allow.0"].fact
 
 
 def test_age_is_computed_in_python_and_future_date_is_not_negative_age() -> None:

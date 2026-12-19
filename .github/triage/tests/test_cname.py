@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from triage import __main__ as cli
-from triage import ai_review, discord, dns_chain, live, observations, page_hosts, render, signals
+from triage import ai_review, discord, dns_chain, live, observations, page_hosts, render, signals, verdict
 from triage.dns_chain import Chain, parse_answer, resolve_chain
 from triage.evidence import Evidence
 from triage.github_api import ThreadComment
@@ -167,8 +167,10 @@ def test_host_blocked_only_through_its_cname_target_is_reported_as_such(monkeypa
         f"blocked, so an allow entry for {PAGE_HOST} itself changes nothing."
     )
     found = signals.collect(item, date(2026, 12, 19))
-    assert found[0].text.endswith(f"Suggested next step: if it should be allowed, allow the CNAME target {TARGET}")
+    assert verdict.build(item, found).next_step == f"If it should be allowed, allow the CNAME target {TARGET}."
     report = render.comment_markdown(item, found, None, None, [])
+    assert f"- **Suggested next step:** If it should be allowed, allow the CNAME target {TARGET}." in report
+    assert report.count(status.summary) == 1
     assert f"- CNAME chain: `{PAGE_HOST}` → `{TARGET}`. Pi-hole blocks a host when any name in its chain is blocked" in report
     assert f"- Next build, from today's feeds and custom lists: CNAME target `{TARGET}` would be in `all_domains.txt`, `comprehensive.txt`" in report
     assert f"- Published lists (built 2026-12-13): `{TARGET}` is in `all_domains.txt`" in report

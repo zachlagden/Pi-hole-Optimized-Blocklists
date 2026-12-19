@@ -11,7 +11,7 @@ from triage.email_reply import is_notification_url, strip_email_reply
 from triage.github_api import GitHub
 from triage.issue_form import IssueRequest
 from triage.live import MAX_BODY, RequestBudget, bounded_get, content_outcome, extracted_urls, visible_text
-from triage.material_sources import LIST_NOTE, RDAP_TYPES, github_raw, is_list_download, quote_lines, rdap_summary, scanner_note
+from triage.material_sources import LIST_NOTE, RDAP_TYPES, github_raw, is_list_download, linked_lines, quote_lines, rdap_summary, scanner_note
 
 MAX_MATERIALS = 12
 MAX_FETCHES = 6
@@ -39,6 +39,8 @@ class Material:
     final_url: str = ""
     note: str = "Mentioned in the issue or thread; not independently verified."
     anchor: str = ""
+    quote_lead: str = ""
+    quote: tuple[str, ...] = ()
 
 
 def _attachment(url: str) -> bool:
@@ -113,6 +115,7 @@ def _inspect_link(material: Material, client: httpx.Client, budget: RequestBudge
             material.error = "linked file is not plain text"
             return
         material.text = quote_lines(response.text, raw, MAX_TEXT)
+        material.quote_lead, material.quote = linked_lines(response.text, raw)
         note = "File read from raw.githubusercontent.com at the linked commit or branch; what it shows about the reported site remains unverified."
     elif material.content_type in RDAP_TYPES:
         summary = rdap_summary(response.body)

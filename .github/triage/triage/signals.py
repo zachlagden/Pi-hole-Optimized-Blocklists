@@ -2,7 +2,6 @@ from dataclasses import dataclass
 from datetime import date
 
 from triage.evidence import Evidence
-from triage.listing import listing_status
 from triage.page_hosts import describe as describe_page
 from triage.wayback import year_ranges
 from triage.policy import (
@@ -143,13 +142,6 @@ def _shared_host_signals(evidence: Evidence) -> list[Signal]:
     return [Signal(TOWARD_ALLOW, f"{evidence.domain} serves many unrelated users by path ({SHARED_PATH_HOSTS[evidence.domain]}). Pi-hole cannot block one path, so report the path to the provider instead")]
 
 
-def _listing_signals(evidence: Evidence) -> list[Signal]:
-    status = listing_status(evidence)
-    if status is None or not status.next_step:
-        return []
-    return [Signal(NOTE, f"{status.summary} Suggested next step: {status.next_step}")]
-
-
 def _page_signals(evidence: Evidence) -> list[Signal]:
     return [
         Signal(NOTE, describe_page(page, evidence.domain) + f" Blocking {evidence.domain} breaks that content on the page")
@@ -159,8 +151,7 @@ def _page_signals(evidence: Evidence) -> list[Signal]:
 
 def collect(evidence: Evidence, today: date) -> list[Signal]:
     others = (
-        _listing_signals(evidence)
-        + _page_signals(evidence)
+        _page_signals(evidence)
         + _platform_signals(evidence)
         + _shared_host_signals(evidence)
         + _source_signals(evidence)

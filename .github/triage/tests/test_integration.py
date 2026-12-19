@@ -105,9 +105,10 @@ def test_material_rendering_preserves_unverified_and_unavailable_boundaries() ->
     ]
     item.capture = Capture(None, "Acme text", "https://example.com", "worker blocked", 200, "partial")
     rendered = render.comment_markdown(item, [], None, None, [])
-    assert "source claims remain unverified" in rendered
-    assert "Relatedness alone is not evidence for blocking" in rendered
-    assert "unavailable (content not inspected, HTTP 403)" in rendered
+    assert rendered.count("What they say is not verified, and a related issue or source is not evidence for blocking by association.") == 1
+    assert "- `https://example.com/issues/8` (issue body): excerpt: Sam alleges Acme fraud" in rendered
+    assert "- `https://image.example/capture` (comment 10): not read (HTTP 403, unavailable)" in rendered
+    assert "image read" not in rendered
     assert "Browser capture: partial, HTTP 200" in rendered
     assert "site is offline" not in rendered
 
