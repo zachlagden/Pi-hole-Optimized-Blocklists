@@ -98,7 +98,6 @@ The lists are built from these sources, configured in [`blocklists.conf`](blockl
 | | Native trackers: Amazon, Apple, Huawei, LG webOS, OPPO/Realme, Roku, Samsung, TikTok, Vivo, Windows/Office, Xiaomi | tracking | |
 | [OISD](https://oisd.nl) | Big | comprehensive | [GPL-3.0](https://github.com/sjhgvr/oisd/blob/main/LICENSE) |
 | | NSFW | nsfw | |
-| [1Hosts](https://github.com/badmojr/1Hosts) | Lite | comprehensive | [MPL-2.0](https://github.com/badmojr/1Hosts/blob/master/LICENSE) |
 | [AdAway](https://adaway.org) | Hosts | advertising | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | [Peter Lowe's list](https://pgl.yoyo.org/adservers/) | Ad servers | advertising | [Own licence, no commercial use](https://pgl.yoyo.org/license/) |
 | [anudeepND](https://github.com/anudeepND/blacklist) | Ad servers | advertising | [MIT](https://github.com/anudeepND/blacklist/blob/master/LICENSE) |
