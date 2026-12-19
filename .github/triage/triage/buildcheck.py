@@ -4,8 +4,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from triage.listparse import extract_entry
-from triage.policy import FEED_DROP_RATIO, HOLD_SHRINK_RATIO, NEW_FP_RANK
+from triage.policy import FEED_DROP_RATIO, HOLD_SHRINK_RATIO, NEW_FP_RANK, WEEKLY_FALSE_POSITIVE_MIN
 from triage.sources import load_sources
+from triage.watch import reported_false_positives, reports_per_feed
 
 TOTAL_RE = re.compile(r"^# Total domains: (\d+)", re.MULTILINE)
 CHECKED_LISTS = ["all_domains.txt", "nsfw.txt"]
@@ -39,6 +40,7 @@ class BuildReport:
     new_blocks: list[NewBlock]
     counts: dict[str, int]
     review_note: str = ""
+    false_positives: dict[str, int] = field(default_factory=dict)
 
     @property
     def shrink(self) -> float:
@@ -131,6 +133,16 @@ def new_popular_blocks(old_dir: Path, new_dir: Path, base_dir: Path, ranks: dict
     return sorted(found.values(), key=lambda block: block.rank)
 
 
+def false_positives_per_feed(repo_root: Path, base_dir: Path) -> dict[str, int]:
+    reports = reported_false_positives(repo_root)
+    listed = {
+        source.name: domains_in(base_dir / source.category / f"{source.name}.txt", set(reports))
+        for source in load_sources(repo_root)
+        if not source.is_repo_custom
+    }
+    return {name: count for name, count in reports_per_feed(reports, listed) if count >= WEEKLY_FALSE_POSITIVE_MIN}
+
+
 def load_previous(stats_path: Path) -> dict[str, int]:
     return json.loads(stats_path.read_text()) if stats_path.exists() else {}
 
@@ -149,6 +161,7 @@ def check(repo_root: Path, old_dir: Path, new_dir: Path, base_dir: Path, stats_p
         feed_problems=feed_problems(counts, previous),
         new_blocks=new_popular_blocks(old_dir, new_dir, base_dir, ranks) if old_total else [],
         counts=next_stats(counts, previous),
+        false_positives=false_positives_per_feed(repo_root, base_dir),
     )
 
 
@@ -161,6 +174,9 @@ def summary(report: BuildReport) -> str:
     if report.feed_problems:
         lines.append("**Feed problems:**")
         lines += [f"- {problem.name}: {problem.problem}" for problem in report.feed_problems]
+    if report.false_positives:
+        counts = ", ".join(f"{name} {count}" for name, count in report.false_positives.items())
+        lines.append(f"Whitelisted false positives still listed per feed: {counts}")
     single = report.single_source
     groups = [
         ("likely_fp", "**Likely false positives, please check:**"),
