@@ -8,7 +8,7 @@ from functools import partial
 from pathlib import Path
 from typing import TypeVar
 
-from triage import ai_review, command_runner, dns_chain, lint, live, page_hosts, published, render, reputation, rerun, scheduled, screenshot, signals
+from triage import ai_review, command_runner, dns_chain, lint, live, page_hosts, published, render, reputation, rerun, scheduled, screenshot, signals, wayback
 from triage.coverage import build_coverage
 from triage.discord import Discord, ai_failure_field, plain_embed, triage_embed
 from triage.domains import registrable, self_and_parents, shared_platform
@@ -63,6 +63,7 @@ def gather_reputation(evidence: Evidence, vt_key: str | None) -> None:
         evidence.virustotal = [vt for vt in records if vt is not None]
     if not evidence.platform:
         evidence.registration = attempt(evidence, "RDAP", lambda: reputation.registration(evidence.apex), None)
+        evidence.archive = attempt(evidence, "Wayback Machine", lambda: wayback.history(evidence.apex), None)
     ranks: dict[str, int] = attempt(evidence, "Tranco", lambda: reputation.tranco_ranks(CACHE_DIR / "tranco"), {})
     evidence.tranco_rank = ranks.get(evidence.domain)
     evidence.apex_tranco_rank = ranks.get(evidence.apex)

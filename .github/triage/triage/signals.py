@@ -4,12 +4,14 @@ from datetime import date
 from triage.evidence import Evidence
 from triage.listing import listing_status
 from triage.page_hosts import describe as describe_page
+from triage.wayback import year_ranges
 from triage.policy import (
     PROVIDER_PHISHING_TITLES,
     SHARED_PATH_HOSTS,
     FP_PRONE_SOURCES,
     MIN_REPUTABLE_VT_HITS,
     POPULAR_RANK,
+    REREGISTERED_WITHIN_DAYS,
     THREAT_INTEL_SOURCES,
     YOUNG_DOMAIN_DAYS,
 )
@@ -25,7 +27,7 @@ class Signal:
     text: str
 
 
-def _created(evidence: Evidence) -> date | None:
+def registered_on(evidence: Evidence) -> date | None:
     if evidence.registration and evidence.registration.created:
         return evidence.registration.created
     return next((vt.created for vt in evidence.virustotal if vt.created), None)
@@ -34,7 +36,7 @@ def _created(evidence: Evidence) -> date | None:
 def _age_signals(evidence: Evidence, today: date) -> list[Signal]:
     if evidence.platform:
         return []
-    created = _created(evidence)
+    created = registered_on(evidence)
     if created is None:
         return []
     days = (today - created).days
@@ -76,6 +78,22 @@ def _source_signals(evidence: Evidence) -> list[Signal]:
     elif len(blocking) >= 3:
         signals.append(Signal(TOWARD_BLOCK, f"{len(blocking)} independent sources block it"))
     return signals
+
+
+def _history_signals(evidence: Evidence, today: date) -> list[Signal]:
+    registered = None if evidence.platform else registered_on(evidence)
+    blocking = evidence.blocking_sources
+    if evidence.archive is None or registered is None or len(blocking) != 1:
+        return []
+    gap = evidence.archive.gap_before(registered)
+    if gap is None or not 0 <= (today - registered).days <= REREGISTERED_WITHIN_DAYS:
+        return []
+    earlier = year_ranges(tuple(year for year in evidence.archive.years if year < gap[0]))
+    return [Signal(TOWARD_ALLOW, (
+        f"{evidence.apex} was re-registered on {registered} after a gap in archived copies from {gap[0]} to {gap[1]} "
+        f"(earlier copies: {earlier}), so the single-feed listing by {blocking[0]} may be about an earlier site. "
+        "This is a pointer, not proof"
+    ))]
 
 
 def _popularity_signals(evidence: Evidence) -> list[Signal]:
@@ -146,6 +164,7 @@ def collect(evidence: Evidence, today: date) -> list[Signal]:
         + _platform_signals(evidence)
         + _shared_host_signals(evidence)
         + _source_signals(evidence)
+        + _history_signals(evidence, today)
         + _virustotal_signals(evidence)
         + _popularity_signals(evidence)
         + _site_signals(evidence)
