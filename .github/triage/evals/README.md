@@ -56,7 +56,7 @@ A run that names only some sets merges into an existing `results/<name>.json`.
 
 ## After the Haiku 5.5 rewrite
 
-`results/rewrite-final.json` holds the rewritten prompts at the effort levels the code now sets: `medium` for the review and `low` for every other call.
+`results/rewrite-final.json` holds the rewritten prompts at the effort levels the code now sets: `medium` for the review and `low` for every other call. `rewrite-low.json`, `rewrite-medium.json` and `rewrite-high.json` hold one review run at each level. `spend.csv` lists every run, including the repeats whose result files are not kept.
 
 | | Baseline, review at `medium` | Rewrite, `low` | Rewrite, `medium` | Rewrite, `high` |
 |---|---|---|---|---|
