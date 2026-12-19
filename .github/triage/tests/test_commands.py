@@ -101,6 +101,36 @@ def test_file_note_uses_message_then_site_and_evidence() -> None:
     assert file_note(Command("block"), ["other.example"], state, 9, 10) == "other.example: found while triaging this issue. (#9, PR #10)"
 
 
+ALLOW_STATE = TriageState(domain="shop.example", site="Website text, unverified: Acme shop", evidence="VT 1/92 for shop.example; registered 1994-01-06", site_observation_bound=True)
+
+
+@pytest.mark.parametrize("message,expected", [
+    ("shop.example is Acme's shop, reported to break checkout when blocked. Only Noisy Feed lists it.\n\nThanks for the report.",
+     "shop.example is Acme's shop, reported to break checkout when blocked. Only Noisy Feed lists it. (#9, PR #10)"),
+    ("Shop.Example serves Acme's product images", "Shop.Example serves Acme's product images. (#9, PR #10)"),
+    ("Acme's shop, the feed was wrong.", "shop.example: Acme's shop, the feed was wrong. (#9, PR #10)"),
+    ("shop.example.org is a different site", "shop.example: shop.example.org is a different site. (#9, PR #10)"),
+    ("Is the feed stale?", "shop.example: Is the feed stale? (#9, PR #10)"),
+])
+def test_owner_text_is_the_whole_allow_note(message: str, expected: str) -> None:
+    note = file_note(Command("allow", message=message), ["shop.example"], ALLOW_STATE, 9, 10)
+    assert note == expected
+    assert "VT 1/92" not in note and "registered" not in note and "Website text" not in note
+
+
+def test_allow_note_without_owner_text_keeps_the_bots_evidence() -> None:
+    note = file_note(Command("allow"), ["shop.example"], ALLOW_STATE, 9, 10)
+    assert note == "shop.example: Website text, unverified: Acme shop. VT 1/92 for shop.example; registered 1994-01-06. (#9, PR #10)"
+    young = TriageState(domain="shop.example", evidence="registered 2025-05-21")
+    assert file_note(Command("allow"), ["shop.example"], young, 9, None) == "shop.example: found while triaging this issue. Registered 2025-05-21. (#9)"
+
+
+def test_owner_text_naming_one_domain_of_a_batch_gets_no_prefix() -> None:
+    command = Command("allow", message="img.shop.example and shop.example belong to Acme.")
+    note = file_note(command, ["shop.example", "img.shop.example"], ALLOW_STATE, 9, 10)
+    assert note == "img.shop.example and shop.example belong to Acme. (#9, PR #10)"
+
+
 def test_owner_commands_are_not_thread_context():
     from triage.github_api import is_command
     assert is_command({"author_association": "OWNER", "body": "/block now"})
