@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Literal
-from urllib.parse import urlsplit
+from urllib.parse import urldefrag, urlsplit
 
 from triage.email_reply import is_notification_url
 from triage.evidence import Evidence
@@ -223,7 +223,7 @@ def collect(
     urls = list(dict.fromkeys(url.rstrip(".,;:!?") for url in URL_RE.findall(raw_text)))
     urls = [url for url in urls if not is_notification_url(url)]
     for index, url in enumerate(urls):
-        if url not in inspected:
+        if url not in inspected and urldefrag(url)[0] not in inspected:
             add(f"link.{index}", "reporter_claim", "issue link or attachment", f"Uninspected link/attachment: {url}",
                 public=f"Uninspected link/attachment from the issue: {url}")
     return observations
