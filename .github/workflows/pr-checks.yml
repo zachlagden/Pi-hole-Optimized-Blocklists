@@ -68,3 +68,43 @@ jobs:
           else
             uv run python -m triage lint
           fi
+
+  generated-lists:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Refuse changes under lists/
+        env:
+          NEW_ISSUE_URL: ${{ github.server_url }}/${{ github.repository }}/issues/new
+        run: |
+          changed=$(git diff --no-renames --name-only HEAD^1 HEAD -- lists/)
+          if [ -z "$changed" ]; then
+            echo "This pull request changes nothing under lists/."
+            exit 0
+          fi
+          false_positive="$NEW_ISSUE_URL?template=false-positive.yml"
+          block_domain="$NEW_ISSUE_URL?template=block-domain.yml"
+          echo "Changed files under lists/:"
+          echo "$changed"
+          echo "::error title=Pull requests cannot change lists/::Files in lists/ are build output and the weekly build overwrites them. To unblock a domain, open a False Positive issue: $false_positive. To block a domain, open a Block Domain issue ($block_domain) or edit custom/<category>.txt."
+          {
+            echo "### This pull request changes files under \`lists/\`"
+            echo
+            echo "Files in \`lists/\` are build output stored as Git LFS pointers. The weekly build overwrites them, and a hand-edited pointer breaks the download."
+            echo
+            echo "- To unblock a domain, open a [False Positive issue]($false_positive)."
+            echo "- To block a domain, open a [Block Domain issue]($block_domain) or edit \`custom/<category>.txt\`."
+            echo
+            echo "Changed files:"
+            echo
+            echo '```'
+            echo "$changed"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1
