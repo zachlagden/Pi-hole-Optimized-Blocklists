@@ -8,7 +8,7 @@ from functools import partial
 from pathlib import Path
 from typing import TypeVar
 
-from triage import ai_review, command_runner, lint, live, render, reputation, rerun, scheduled, screenshot, signals
+from triage import ai_review, command_runner, lint, live, render, reputation, rerun, scheduled, screenshot, signals, titles
 from triage.coverage import build_coverage
 from triage.discord import Discord, ai_failure_field, plain_embed, triage_embed
 from triage.domains import registrable, self_and_parents, shared_platform
@@ -99,7 +99,7 @@ def invalid_domain_comment(request: IssueRequest, state: TriageState) -> str:
     )
 
 
-def write_dry_run(options, number: int, comment: str | None, embed: dict, png: bytes | None, plan: LabelPlan) -> None:
+def write_dry_run(options, number: int, comment: str | None, embed: dict, png: bytes | None, plan: LabelPlan, title: titles.TitlePlan | None = None) -> None:
     out = Path(options.out)
     out.mkdir(parents=True, exist_ok=True)
     if comment:
@@ -110,13 +110,19 @@ def write_dry_run(options, number: int, comment: str | None, embed: dict, png: b
         (out / f"issue-{number}.png").write_bytes(png)
     if comment:
         print(comment)
+    if title:
+        print(titles.describe(title))
     print(f"Dry run written to {out}. No comment, label or Discord message was sent.")
 
 
-def ai_failures(classification: ai_review.Classification | None, review: ai_review.Review | None = None) -> list[str]:
+def ai_failures(
+    classification: ai_review.Classification | None, review: ai_review.Review | None = None, title: titles.TitlePlan | None = None,
+) -> list[str]:
     failures = []
     if classification and classification.error:
         failures.append(f"Issue classification: {classification.error}")
+    if title and title.error:
+        failures.append(f"Issue title: {title.error}")
     if review and review.error:
         failures.append(f"Issue review: {review.error}")
     return failures
@@ -124,17 +130,20 @@ def ai_failures(classification: ai_review.Classification | None, review: ai_revi
 
 def deliver(
     github: GitHub, discord: Discord | None, options, number: int, comment: str | None, embed: dict, png: bytes | None,
-    plan: LabelPlan, text: str | None = None, failures: list[str] | None = None,
+    plan: LabelPlan, text: str | None = None, failures: list[str] | None = None, title: titles.TitlePlan | None = None,
 ) -> int:
     if failures:
         embed.setdefault("fields", []).append(ai_failure_field(failures))
     if options.dry_run:
-        write_dry_run(options, number, comment, embed, png, plan)
+        write_dry_run(options, number, comment, embed, png, plan, title)
         if failures:
             print("Dry run failed: an AI call was unavailable.\n" + "\n".join(failures), file=sys.stderr)
         return 1 if failures else 0
     if not plan.empty:
         github.edit_labels(number, plan.add, plan.remove)
+    if title and title.change:
+        github.edit_title(number, title.title)
+        print(f"Title set to \"{title.title}\" (was \"{title.current}\").")
     if comment:
         embed["url"] = github.upsert_report(number, comment)
     if plan.notes:
@@ -173,12 +182,14 @@ def run_issue(options: argparse.Namespace) -> int:
     request = from_issue(issue)
     request.thread = github.thread(issue)
     today = datetime.now(UTC).date()
+    title = titles.plan(issue, request, previous, api_key, bool(getattr(options, "rerun", False)), options.dry_run)
     if request.kind == "other":
         impact_plan = plan_impact(current, classification.impact, classification.impact_reason) if classification else LabelPlan()
-        embed = plain_embed(request.number, request.title, issue["html_url"], "other", request.body[:1500])
-        return deliver(github, discord, options, request.number, None, embed, None, merge(type_plan, impact_plan), None, ai_failures(classification))
+        embed = plain_embed(request.number, title.shown, issue["html_url"], "other", request.body[:1500])
+        failures = ai_failures(classification, title=title)
+        return deliver(github, discord, options, request.number, None, embed, None, merge(type_plan, impact_plan), None, failures, title)
     if request.domain is None:
-        return run_invalid_domain(github, discord, options, issue, request, classification, type_plan, previous)
+        return run_invalid_domain(github, discord, options, issue, request, classification, type_plan, previous, title)
     evidence = gather(request, Path(options.repo_root), github, options)
     found = signals.collect(evidence, today)
     bar = signals.evidence_bar(evidence) if request.kind == "block" else None
@@ -187,21 +198,24 @@ def run_issue(options: argparse.Namespace) -> int:
     plan = merge(type_plan, review_label_plan(current, review, classification))
     fetched = [f.start for f in evidence.quoted_fetches if f.start]
     state = rerun.next_state(request, previous, review, options.trigger, fetched, evidence)
+    titles.record(state, title)
     comment = render.comment_markdown(evidence, found, bar, review, plan.notes, state.history, state.to_marker())
     embed = triage_embed(evidence, review, issue["html_url"], today)
     text = rerun.rerun_text(previous, state, options.trigger) if previous else None
     png = evidence.capture.png if evidence.capture else None
-    return deliver(github, discord, options, request.number, comment, embed, png, plan, text, ai_failures(classification, review))
+    return deliver(github, discord, options, request.number, comment, embed, png, plan, text, ai_failures(classification, review, title), title)
 
 
-def run_invalid_domain(github, discord, options, issue, request, classification, type_plan, previous) -> int:
+def run_invalid_domain(github, discord, options, issue, request, classification, type_plan, previous, title: titles.TitlePlan) -> int:
     current = {label["name"] for label in issue["labels"]}
-    embed = plain_embed(request.number, request.title, issue["html_url"], request.kind, "No valid domain in the issue. Asked the reporter to fix it.")
+    embed = plain_embed(request.number, title.shown, issue["html_url"], request.kind, "No valid domain in the issue. Asked the reporter to fix it.")
     impact_plan = plan_impact(current, classification.impact, classification.impact_reason) if classification else LabelPlan()
     needs_info = LabelPlan() if NEEDS_INFO in current else LabelPlan(add={NEEDS_INFO}, notes=["needs info: no valid domain in the issue"])
     state = rerun.next_state(request, previous, ai_review.Review(recommendation="needs_info", confidence="high"), options.trigger, [])
+    titles.record(state, title)
     plan = merge(type_plan, impact_plan, needs_info)
-    return deliver(github, discord, options, request.number, invalid_domain_comment(request, state), embed, None, plan, None, ai_failures(classification))
+    failures = ai_failures(classification, title=title)
+    return deliver(github, discord, options, request.number, invalid_domain_comment(request, state), embed, None, plan, None, failures, title)
 
 
 def review_label_plan(current: set[str], review: ai_review.Review | None, classification: ai_review.Classification | None) -> LabelPlan:

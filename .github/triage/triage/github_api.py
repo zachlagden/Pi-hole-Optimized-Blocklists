@@ -158,6 +158,10 @@ class GitHub:
         response = self.client.patch(f"/repos/{self.repository}/issues/comments/{comment_id}", json={"body": body})
         response.raise_for_status()
 
+    def edit_title(self, number: int, title: str) -> None:
+        response = self.client.patch(f"/repos/{self.repository}/issues/{number}", json={"title": title})
+        response.raise_for_status()
+
     def edit_labels(self, number: int, add: set[str], remove: set[str]) -> None:
         for name in sorted(remove):
             response = self.client.delete(f"/repos/{self.repository}/issues/{number}/labels/{quote(name, safe='')}")
