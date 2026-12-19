@@ -36,7 +36,13 @@ uv run python -m evals run --name my-change --effort medium
 
 `snapshot` needs the `gh` CLI signed in, and Chromium for Playwright. `run` scores the prompts in the working tree. `--effort` sets the review call's effort, `--small-effort` overrides the effort of every other call, `--only review,titles` limits the sets and `--issue 238` limits the review cases. Each run writes `results/<name>.json` and adds a line to `results/spend.csv`.
 
-A full run makes about 190 calls and costs between $0.03 and $0.10, depending on effort. A review call costs about a fifth of a cent at `medium`. The runner refuses to start once `results/spend.csv` adds up to $5.
+A full run makes about 175 calls and cost $0.08 with the baseline prompts at `medium`: 534,000 input tokens and 53,000 output tokens at $0.10 and $0.50 a million. A review call costs about a fifth of a cent. The runner refuses to start once `results/spend.csv` adds up to $5.
+
+A run that names only some sets merges into an existing `results/<name>.json`.
+
+## Baseline
+
+`results/baseline-medium.json` holds the prompts as they were before the Haiku 5.5 rewrite, at `medium` effort for the review. Published recommendations: 7 exact, 8 acceptable and 12 wrong of 27. The model's own answers: 16 exact, 6 acceptable and 5 wrong. No refusals and no failed calls. Classification 71 of 71, titles 55 of 71 exact, usefulness 12 of 12, audience 9 of 9, extraction 6 of 6, weekly review 8 of 8.
 
 ## Weaknesses
 
