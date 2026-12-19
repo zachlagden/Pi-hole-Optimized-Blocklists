@@ -25,6 +25,7 @@ Pi-hole-Optimized-Blocklists/
 │   ├── workflows/
 │   │   ├── update-blocklists.yml   # Weekly blocklist update automation
 │   │   ├── issue-triage.yml        # Evidence report, AI view and labels on new issues
+│   │   ├── assign-issues.yml       # Assigns every new or reopened issue to the repository owner
 │   │   ├── triage-watch.yml        # Daily and monthly checks on held requests and custom entries
 │   │   ├── triage-cache.yml        # Daily main-only warming of the triage browser and data caches
 │   │   └── pr-checks.yml           # Triage tests, list checks and the lists/ guard on PRs and pushes to main
