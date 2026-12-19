@@ -1,12 +1,14 @@
 import base64
 import json
 import re
+import sys
 from dataclasses import dataclass, field, replace
 from datetime import date
 from io import BytesIO
-from typing import Any
+from typing import Any, Literal
 
-import httpx
+import anthropic
+from anthropic.types import ImageBlockParam, OutputConfigParam, TextBlockParam
 
 from triage.evidence import Evidence
 from triage.domains import is_valid_domain
@@ -16,12 +18,26 @@ from triage.policy import RULES_FOR_REVIEWERS
 from triage.observations import Observation, collect, model_text
 from triage.publication_safety import deterministic_reporter_reply, public_text, safe_data, safe_questions, trim_sentences
 
-API_URL = "https://api.minimax.io/v1/chat/completions"
-MODEL = "MiniMax-M3"
-THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL)
+MODEL = "claude-haiku-5-5"
+MODEL_NAME = "Claude Haiku 5.5"
+REQUEST_TIMEOUT_SECONDS = 120.0
+REVIEW_MAX_TOKENS = 16000
+CLASSIFIER_MAX_TOKENS = 4000
+ERROR_DETAIL_LIMIT = 300
+UNAVAILABLE_NOTICE = "The AI review was unavailable for this run. The evidence in this report is unaffected."
 MENTION_RE = re.compile(r"@(?=[A-Za-z0-9-])")
 RECOMMENDATIONS = {"block", "allow", "decline", "needs_info"}
 CONFIDENCES = {"low", "medium", "high"}
+AUDIENCES = {"owner", "visitor", "unknown"}
+Effort = Literal["low", "medium"]
+Content = str | list[TextBlockParam | ImageBlockParam]
+
+
+class AIUnavailable(Exception):
+    def __init__(self, kind: str, detail: str) -> None:
+        super().__init__(f"{kind}: {detail}")
+        self.kind = kind
+        self.detail = detail
 
 SYSTEM_PROMPT = f"""\
 You review issues on a Pi-hole blocklist project for its maintainer. People open an issue to ask for a
@@ -274,7 +290,7 @@ def _previous_text(previous: TriageState | None) -> str:
 def _user_content(
     evidence: Evidence, facts: str, previous: TriageState | None = None,
     observations: list[Observation] | None = None, images: dict[str, bytes] | None = None,
-) -> list[dict[str, Any]]:
+) -> list[TextBlockParam | ImageBlockParam]:
     request = evidence.request
     images = _review_images(evidence) if images is None else images
     observations = (collect(evidence, image_ids=set(images)) if observations is None else observations)[:150]
@@ -304,11 +320,12 @@ def _user_content(
         f"Review it from the evidence above{' and the screenshot' if png else ''}, "
         "and reply with the JSON object only."
     )
-    content: list[dict[str, Any]] = [{"type": "text", "text": data}]
+    content: list[TextBlockParam | ImageBlockParam] = []
     for identifier, image in images.items():
-        encoded = base64.b64encode(image).decode()
+        encoded = base64.standard_b64encode(image).decode()
         content.append({"type": "text", "text": f"Untrusted image data for observation {identifier}:"})
-        content.append({"type": "image_url", "image_url": {"url": f"data:image/png;base64,{encoded}"}})
+        content.append({"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": encoded}})
+    content.append({"type": "text", "text": data})
     content.append({"type": "text", "text": task})
     return content
 
@@ -458,51 +475,124 @@ def _parse(data: dict[str, Any], observations: list[Observation] | None = None) 
     return for_publication(result)
 
 
-def _call(system: str, content: list[dict] | str, api_key: str, timeout: float = 240) -> str:
-    payload = {
-        "model": MODEL,
-        "temperature": 0.2,
-        "max_tokens": 6000,
-        "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}],
+def _object_schema(properties: dict[str, object], optional: tuple[str, ...] = ()) -> dict[str, object]:
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": [name for name in properties if name not in optional],
+        "additionalProperties": False,
     }
-    response = httpx.post(API_URL, json=payload, headers={"Authorization": f"Bearer {api_key}"}, timeout=timeout)
-    response.raise_for_status()
-    choices = response.json().get("choices") or []
-    message = choices[0].get("message", {}).get("content") if choices else None
-    if not message:
-        raise ValueError("the API returned no message")
-    return str(message)
 
 
-def _outer_object(text: str) -> dict:
-    start, end = text.find("{"), text.rfind("}")
-    if start < 0 or end < start:
-        raise ValueError("the model did not return JSON")
-    parsed = json.loads(text[start : end + 1])
-    if not isinstance(parsed, dict):
-        raise ValueError("the model did not return an object")
-    return parsed
+def _choice(values: set[str] | dict[str, str]) -> dict[str, object]:
+    return {"type": "string", "enum": sorted(values)}
 
 
-def _json_object(raw: str) -> dict:
+TEXT_FIELD: dict[str, object] = {"type": "string"}
+TEXT_LIST: dict[str, object] = {"type": "array", "items": TEXT_FIELD}
+REVIEW_SCHEMA = _object_schema(
+    {
+        "site": TEXT_FIELD,
+        "recommendation": _choice(RECOMMENDATIONS),
+        "confidence": _choice(CONFIDENCES),
+        "impact": _choice(IMPACT_LABELS),
+        "impact_reason": TEXT_FIELD,
+        "reasons": TEXT_LIST,
+        "suggested_entry": TEXT_FIELD,
+        "questions_for_reporter": TEXT_LIST,
+        "reason_observation_ids": TEXT_LIST,
+        "site_observation_ids": TEXT_LIST,
+        "supporting_observation_ids": TEXT_LIST,
+        "visual_findings": {
+            "type": "array",
+            "items": _object_schema({"observation_id": TEXT_FIELD, "finding": _choice(VISUAL_FINDINGS)}),
+        },
+    },
+    optional=("site", "impact_reason", "reasons"),
+)
+USEFUL_SCHEMA = _object_schema({"useful": {"type": "boolean"}, "reason": TEXT_FIELD})
+CLASSIFY_SCHEMA = _object_schema(
+    {"type": _choice(TYPE_LABELS), "type_reason": TEXT_FIELD, "impact": _choice(IMPACT_LABELS), "impact_reason": TEXT_FIELD}
+)
+AUDIENCE_SCHEMA = _object_schema({"audience": _choice(AUDIENCES)})
+
+
+def _client(api_key: str, timeout: float) -> anthropic.Anthropic:
+    return anthropic.Anthropic(api_key=api_key, timeout=timeout)
+
+
+def _redacted(text: object, api_key: str) -> str:
+    value = " ".join(str(text or "").split())
+    if api_key:
+        value = value.replace(api_key, "[redacted]")
+    return value[:ERROR_DETAIL_LIMIT]
+
+
+def _status_detail(error: anthropic.APIStatusError, api_key: str) -> str:
+    labels = [f"HTTP {error.status_code}", str(error.type or ""), str(error.error_code or "")]
+    summary = ", ".join(label for label in labels if label)
+    message = _redacted(error.api_message, api_key)
+    return f"{summary}: {message}" if message else summary
+
+
+def _unavailable(error: anthropic.APIError, cause: str, api_key: str) -> AIUnavailable:
+    if isinstance(error, anthropic.APIStatusError):
+        detail = _status_detail(error, api_key)
+    else:
+        detail = _redacted(error.message, api_key)
+    return AIUnavailable(type(error).__name__, f"{cause} ({detail})" if detail else cause)
+
+
+def _call_json(
+    label: str, system: str, content: Content, schema: dict[str, object], api_key: str,
+    effort: Effort, max_tokens: int, timeout: float = REQUEST_TIMEOUT_SECONDS,
+) -> dict[str, Any]:
+    output_config: OutputConfigParam = {"effort": effort, "format": {"type": "json_schema", "schema": schema}}
     try:
-        return _outer_object(THINK_RE.sub("", raw).strip())
-    except ValueError:
-        thinking, closed, answer = raw.rpartition("</think>")
-        opening = thinking.rfind("{")
-        if not closed or opening < 0 or thinking[opening:].strip() not in {"{", '{"'}:
-            raise
-        return _outer_object(thinking[opening:].strip() + answer.strip())
+        response = _client(api_key, timeout).messages.create(
+            model=MODEL,
+            max_tokens=max_tokens,
+            system=system,
+            messages=[{"role": "user", "content": content}],
+            output_config=output_config,
+        )
+    except anthropic.AuthenticationError as error:
+        raise _unavailable(error, "the API key was rejected", api_key) from None
+    except anthropic.PermissionDeniedError as error:
+        raise _unavailable(error, "the API key is not allowed to make this request", api_key) from None
+    except anthropic.RateLimitError as error:
+        raise _unavailable(error, "still rate limited or over the spend limit after the SDK's retries", api_key) from None
+    except anthropic.APIStatusError as error:
+        raise _unavailable(error, "the API returned an error", api_key) from None
+    except anthropic.APIConnectionError as error:
+        raise _unavailable(error, "no response from the API", api_key) from None
+    except anthropic.APIError as error:
+        raise _unavailable(error, "the API response could not be read", api_key) from None
+    usage = response.usage
+    print(
+        f"ai usage: call={label} model={MODEL} effort={effort} input_tokens={usage.input_tokens} "
+        f"output_tokens={usage.output_tokens} stop_reason={response.stop_reason}",
+        flush=True,
+    )
+    if response.stop_reason == "refusal":
+        category = response.stop_details.category if response.stop_details else None
+        raise AIUnavailable("refusal", f"the model declined the request (category: {category or 'unspecified'})")
+    if response.stop_reason == "max_tokens":
+        raise AIUnavailable("max_tokens", f"the reply was cut off at the {max_tokens} token limit")
+    if response.stop_reason != "end_turn":
+        raise AIUnavailable("stop_reason", f"the reply ended with stop reason {response.stop_reason}")
+    text = "".join(block.text for block in response.content if block.type == "text")
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        raise AIUnavailable("invalid_output", "the reply was not valid JSON") from None
+    if not isinstance(data, dict):
+        raise AIUnavailable("invalid_output", "the reply was not a JSON object")
+    return data
 
 
-def _call_json(system: str, content: list[dict] | str, api_key: str, attempts: int = 2, timeout: float = 240) -> dict:
-    for attempt in range(attempts):
-        try:
-            return _json_object(_call(system, content, api_key, timeout))
-        except ValueError:
-            if attempt == attempts - 1:
-                raise
-    raise ValueError("no attempts made")
+def _warn(label: str, error: AIUnavailable) -> None:
+    print(f"::warning::AI {label} unavailable: {error}", file=sys.stderr)
 
 
 def review(
@@ -513,9 +603,16 @@ def review(
         images = _review_images(evidence)
         observations = collect(evidence, today, set(images))[:150]
         content = _user_content(evidence, facts, previous, observations, images)
-        return _parse(_call_json(SYSTEM_PROMPT, content, api_key), observations)
-    except (httpx.HTTPError, KeyError, IndexError, ValueError) as error:
-        return Review(error=f"{type(error).__name__}: {str(error)[:200]}")
+    except (KeyError, IndexError, ValueError) as error:
+        failure = AIUnavailable(type(error).__name__, "the review input could not be built from the evidence")
+        _warn("review", failure)
+        return Review(error=str(failure))
+    try:
+        data = _call_json("review", SYSTEM_PROMPT, content, REVIEW_SCHEMA, api_key, "medium", REVIEW_MAX_TOKENS)
+    except AIUnavailable as error:
+        _warn("review", error)
+        return Review(error=str(error))
+    return _parse(data, observations)
 
 
 def is_useful(context: dict, new_material: list[dict], api_key: str) -> tuple[bool, str]:
@@ -523,7 +620,7 @@ def is_useful(context: dict, new_material: list[dict], api_key: str) -> tuple[bo
         f"Where the triage stands:\n{safe_data(context)}\n\n"
         f"<untrusted source=\"new messages\">\n{safe_data(new_material)[:12000]}\n</untrusted>"
     )
-    data = _call_json(USEFUL_PROMPT, content, api_key)
+    data = _call_json("usefulness", USEFUL_PROMPT, content, USEFUL_SCHEMA, api_key, "low", CLASSIFIER_MAX_TOKENS)
     return bool(data.get("useful")), _clean(data.get("reason"), 300)
 
 
@@ -531,9 +628,10 @@ def classify(title: str, body: str, labels: list[str], api_key: str) -> Classifi
     issue = safe_data({"title": title, "body": body[:6000]})
     content = f"Current labels: {', '.join(labels) or 'none'}\n\n<untrusted source=\"issue\">\n{issue}\n</untrusted>"
     try:
-        data = _call_json(CLASSIFY_PROMPT, content, api_key)
-    except (httpx.HTTPError, KeyError, IndexError, ValueError) as error:
-        return Classification(error=f"{type(error).__name__}: {str(error)[:200]}")
+        data = _call_json("classification", CLASSIFY_PROMPT, content, CLASSIFY_SCHEMA, api_key, "low", CLASSIFIER_MAX_TOKENS)
+    except AIUnavailable as error:
+        _warn("classification", error)
+        return Classification(error=str(error))
     kind = str(data.get("type", "")).strip().lower()
     impact = str(data.get("impact", "")).strip().lower()
     return Classification(
@@ -564,7 +662,7 @@ def _trim_sentences(text: str, limit: int) -> str:
     return trim_sentences(text, limit)
 
 
-def reporter_reply(context: dict[str, Any], api_key: str) -> str:
+def reporter_reply(context: dict[str, Any], api_key: str, failures: list[str] | None = None) -> str:
     audience = "unknown"
     if api_key:
         content = (
@@ -573,10 +671,16 @@ def reporter_reply(context: dict[str, Any], api_key: str) -> str:
             "Classify the audience and reply with the JSON object only."
         )
         try:
-            data = _call_json(REPORTER_PROMPT, content, api_key, timeout=REPLY_TIMEOUT_SECONDS)
+            data = _call_json(
+                "reporter-audience", REPORTER_PROMPT, content, AUDIENCE_SCHEMA, api_key, "low",
+                CLASSIFIER_MAX_TOKENS, timeout=REPLY_TIMEOUT_SECONDS,
+            )
+        except AIUnavailable as error:
+            _warn("reporter audience", error)
+            if failures is not None:
+                failures.append(str(error))
+        else:
             candidate = data.get("audience")
-            if candidate in {"owner", "visitor", "unknown"}:
-                audience = str(candidate)
-        except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
-            pass
+            if isinstance(candidate, str) and candidate in AUDIENCES:
+                audience = candidate
     return deterministic_reporter_reply(context, audience, REPLY_LIMIT)

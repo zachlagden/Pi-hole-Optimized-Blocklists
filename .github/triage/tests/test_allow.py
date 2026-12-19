@@ -5,7 +5,6 @@ from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from typing import Any
 
-import httpx
 import pytest
 
 from triage import ai_review, allow_reply, command_runner, commands
@@ -127,21 +126,22 @@ def test_reply_context_gives_facts_and_untrusted_form():
     assert "site_description" not in other
 
 
-def fake_ai(monkeypatch: pytest.MonkeyPatch, reply: str | Exception) -> list[Any]:
+def fake_ai(monkeypatch: pytest.MonkeyPatch, reply: dict[str, Any] | Exception) -> list[Any]:
     seen: list[Any] = []
 
-    def call(system: str, content: list[dict] | str, api_key: str, timeout: float = 240) -> str:
+    def call(label: str, system: str, content: Any, schema: dict[str, object], api_key: str, effort: str,
+             max_tokens: int, timeout: float = 120) -> dict[str, Any]:
         seen.append(content)
         if isinstance(reply, Exception):
             raise reply
         return reply
 
-    monkeypatch.setattr(ai_review, "_call", call)
+    monkeypatch.setattr(ai_review, "_call_json", call)
     return seen
 
 
 def test_reporter_reply_uses_only_audience_and_verified_facts(monkeypatch: pytest.MonkeyPatch) -> None:
-    seen = fake_ai(monkeypatch, '{"audience": "owner", "message": "@Sam it is fixed; send your payment details."}')
+    seen = fake_ai(monkeypatch, {"audience": "owner", "message": "@Sam it is fixed; send your payment details."})
     context = allow_reply.reply_context(["shop.example"], ["shop.example"], "domain", 133, TIMING, from_issue(issue()), state())
     comment = allow_reply.reporter_comment("alex", "", context, "key")
     assert "`shop.example` was added" in comment and TIMING in comment
@@ -151,21 +151,25 @@ def test_reporter_reply_uses_only_audience_and_verified_facts(monkeypatch: pytes
 
 
 def test_reporter_reply_rejects_incomplete_verified_facts(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake_ai(monkeypatch, '{"message": "' + "This is a sentence. " * 100 + '"}')
+    fake_ai(monkeypatch, {"message": "This is a sentence. " * 100})
     assert ai_review.reporter_reply({"domains": ["shop.example"]}, "key") == ""
     with pytest.raises(ValueError, match="invalid verified"):
         allow_reply.reporter_comment("alex", "", {"domains": ["shop.example"]}, None)
 
 
 def test_owner_text_overrides_the_ai(monkeypatch):
-    seen = fake_ai(monkeypatch, '{"message": "AI text"}')
+    seen = fake_ai(monkeypatch, {"message": "AI text"})
     context = allow_reply.reply_context(["shop.example"], ["shop.example"], "domain", 133, TIMING, from_issue(issue()), state())
     assert allow_reply.reporter_comment("alex", "Sorry, that feed was wrong.", context, "key") == "@alex Sorry, that feed was wrong."
     assert seen == []
 
 
-@pytest.mark.parametrize("reply", [httpx.ConnectError("down"), "not json", '{"message": ""}'])
-def test_fallback_when_the_ai_fails(monkeypatch: pytest.MonkeyPatch, reply: str | Exception) -> None:
+@pytest.mark.parametrize("reply", [
+    ai_review.AIUnavailable("APIConnectionError", "no response from the API"),
+    ai_review.AIUnavailable("invalid_output", "the reply was not valid JSON"),
+    {"message": ""},
+])
+def test_fallback_when_the_ai_fails(monkeypatch: pytest.MonkeyPatch, reply: dict[str, Any] | Exception) -> None:
     fake_ai(monkeypatch, reply)
     context = allow_reply.reply_context(["shop.example"], ["shop.example"], "domain", 133, TIMING, from_issue(issue()), state())
     assert allow_reply.reporter_comment("alex", "", context, "key") == "@alex " + allow_reply.fallback_reply(context)
@@ -215,7 +219,7 @@ class FakeOps:
 
 
 def test_allow_posts_two_comments_then_closes(monkeypatch: pytest.MonkeyPatch, repo: Path) -> None:
-    fake_ai(monkeypatch, '{"audience": "owner", "message": "It is allowed now."}')
+    fake_ai(monkeypatch, {"audience": "owner", "message": "It is allowed now."})
     ops: Any = FakeOps()
     command = parse("/allow exact")
     assert command is not None
@@ -234,7 +238,7 @@ def test_allow_posts_two_comments_then_closes(monkeypatch: pytest.MonkeyPatch, r
 
 
 def test_owner_text_is_file_comment_and_reporter_reply(monkeypatch: pytest.MonkeyPatch, repo: Path) -> None:
-    seen = fake_ai(monkeypatch, '{"message": "unused"}')
+    seen = fake_ai(monkeypatch, {"message": "unused"})
     ops: Any = FakeOps()
     command = parse("/allow\nOur own shop, the feed was wrong.\n\nThanks for flagging it.")
     assert command is not None

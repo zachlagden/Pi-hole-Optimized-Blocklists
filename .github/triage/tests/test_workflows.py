@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import httpx
+import httpx2
 import playwright.sync_api
 import pytest
 import requests
@@ -65,6 +66,27 @@ def test_normal_issue_jobs_are_read_only_and_never_save_caches() -> None:
         assert not action_steps(job, "actions/cache/save")
     assert content["jobs"]["command"]["permissions"]["contents"] == "write"
     assert "author_association == 'OWNER'" in content["jobs"]["command"]["if"]
+
+
+def test_manual_dry_run_posts_nothing_and_ai_steps_use_the_anthropic_secret() -> None:
+    content = workflow("issue-triage.yml")
+    dry_run = content["on"]["workflow_dispatch"]["inputs"]["dry_run"]
+    assert dry_run["type"] == "boolean" and dry_run["default"] == "false" and dry_run["required"] == "false"
+    job = content["jobs"]["triage"]
+    step = named_step(job, "Triage issue")
+    assert step["env"]["DRY_RUN"] == "${{ inputs.dry_run }}"
+    assert step["run"].splitlines() == [
+        'if [ "$DRY_RUN" = "true" ]; then',
+        '  uv run python -m triage issue "$ISSUE_NUMBER" --dry-run',
+        "else",
+        '  uv run python -m triage issue "$ISSUE_NUMBER"',
+        "fi",
+    ]
+    assert named_step(job, "Ping on failure")["if"] == "failure() && !inputs.dry_run"
+    assert "--dry-run" not in str(content["jobs"]["update"]) and "--dry-run" not in str(content["jobs"]["command"])
+    secret = "ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}"
+    assert (REPO / ".github" / "workflows" / "issue-triage.yml").read_text().count(secret) == 4
+    assert (REPO / ".github" / "workflows" / "update-blocklists.yml").read_text().count(secret) == 1
 
 
 def test_only_trusted_cache_warming_saves_data_and_uv_caches() -> None:
@@ -474,6 +496,7 @@ def test_suffix_extractor_uses_the_bundled_snapshot() -> None:
 def test_unexpected_external_calls_fail_instead_of_becoming_empty_evidence() -> None:
     calls = [
         lambda: httpx.get("https://example.com"),
+        lambda: httpx2.get("https://example.com"),
         lambda: requests.get("https://example.com"),
         lambda: socket.getaddrinfo("example.com", 443),
         playwright.sync_api.sync_playwright,

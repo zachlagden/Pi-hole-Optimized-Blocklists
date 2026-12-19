@@ -72,10 +72,12 @@ def test_useless_comment_is_ignored_when_the_ai_says_so(monkeypatch):
 
 def test_ai_failure_reruns_to_be_safe(monkeypatch):
     def boom(context, material, key):
-        raise ValueError("bad json")
+        raise rerun.ai_review.AIUnavailable("RateLimitError", "still rate limited")
     monkeypatch.setattr(rerun.ai_review, "is_useful", boom)
     thread = [ThreadComment(2, "rep", "reporter", "here is more context about the page")]
-    assert rerun.check(issue(), from_issue(issue()), thread, saved_state(), "key").run
+    result = rerun.check(issue(), from_issue(issue()), thread, saved_state(), "key")
+    assert result.run and result.reason == "usefulness check failed (RateLimitError), re-running to be safe"
+    assert result.ai_error == "RateLimitError: still rate limited"
 
 
 def test_needs_info_is_removed_once_the_review_can_decide():

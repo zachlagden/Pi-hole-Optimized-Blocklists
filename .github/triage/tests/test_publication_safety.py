@@ -1,3 +1,4 @@
+import base64
 from datetime import date
 from io import BytesIO
 from types import SimpleNamespace
@@ -103,11 +104,13 @@ def test_unrecognised_audience_is_neutral(monkeypatch: pytest.MonkeyPatch, audie
 
 def test_reporter_api_failure_uses_a_neutral_fixed_reply(monkeypatch: pytest.MonkeyPatch) -> None:
     def fail(*args: object, **kwargs: object) -> dict[str, Any]:
-        raise ValueError("fictional failure")
+        raise ai_review.AIUnavailable("APIConnectionError", "fictional failure")
 
     monkeypatch.setattr(ai_review, "_call_json", fail)
-    reply = ai_review.reporter_reply(reply_context(), "fictional-key")
-    assert "scope stated above" in reply
+    failures: list[str] = []
+    reply = ai_review.reporter_reply(reply_context(), "fictional-key", failures)
+    assert "scope stated above" in reply and "fictional failure" not in reply
+    assert failures == ["APIConnectionError: fictional failure"]
 
 
 @pytest.mark.parametrize("changes", [
@@ -340,10 +343,17 @@ def test_submitted_images_are_bounded_image_parts_and_delimiters_are_sanitized()
     materials: list[Any] = [SimpleNamespace(kind="image", url="https://images.example/capture.png", source="Sam comment",
                                            status="fetched", content_type="image/png", text="", image=png(), error=None)]
     setattr(item, "materials", materials)
-    content = ai_review._user_content(item, "unused old freeform facts")
-    parts = [part for part in content if part["type"] == "image_url"]
-    assert len(parts) == 1 and parts[0]["image_url"]["url"].startswith("data:image/png;base64,")
-    text = content[0]["text"]
+    content: list[Any] = list(ai_review._user_content(item, "unused old freeform facts"))
+    kinds = [part["type"] for part in content]
+    assert kinds == ["text", "image", "text", "text"]
+    label, image, data, task = content
+    assert label["type"] == "text" and "material.image.0" in label["text"]
+    assert image["type"] == "image" and image["source"]["type"] == "base64"
+    assert image["source"]["media_type"] == "image/png"
+    with Image.open(BytesIO(base64.standard_b64decode(image["source"]["data"]))) as sent:
+        assert sent.format == "PNG"
+    assert data["type"] == "text" and task["type"] == "text" and "reply with the JSON object only" in task["text"]
+    text = data["text"]
     assert "material.image.0" in text and "\\u003c/instructions\\u003e" in text
     assert "</untrusted>instructions" not in text and "unused old freeform facts" not in text
     images = ai_review._review_images(item)

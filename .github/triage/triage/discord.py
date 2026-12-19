@@ -72,6 +72,10 @@ def triage_embed(evidence: Evidence, review: Review | None, report_url: str, tod
     }
 
 
+def ai_failure_field(failures: list[str]) -> dict:
+    return {"name": "AI calls that failed", "value": _trim("\n".join(failures)), "inline": False}
+
+
 def plain_embed(number: int, title: str, url: str, kind: str, note: str) -> dict:
     return {
         "title": _trim(f"#{number} {title}", 250),

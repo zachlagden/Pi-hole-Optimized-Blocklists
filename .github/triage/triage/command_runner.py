@@ -18,7 +18,7 @@ from triage.commands import (
     parse,
     plan_domains,
 )
-from triage.discord import Discord, plain_embed
+from triage.discord import Discord, ai_failure_field, plain_embed
 from triage.github_api import GitHub
 from triage.issue_form import from_issue
 from triage.publication import MAX_DOMAINS, PendingChange
@@ -86,7 +86,7 @@ def run(number: int, comment_id: int, repo_root: Path, discord: Discord | None) 
     if command is None:
         return 0
     issue = github.issue(number)
-    actor = Actor((comment.get("user") or {}).get("login", ""), os.environ.get("MINIMAX_API_KEY"))
+    actor = Actor((comment.get("user") or {}).get("login", ""), os.environ.get("ANTHROPIC_API_KEY"))
     try:
         outcome = refuse(ops, number, comment_id, command.error) if command.error else handle(github, ops, issue, command, comment_id, repo_root, discord, actor)
     except Exception as error:
@@ -169,13 +169,19 @@ def handle(github: GitHub, ops: RepoOps, issue: dict, command: Command, comment_
             stage("rebuild queued comment", lambda: ops.comment(number, f"Merged PR: {merged.pr_url}. {TIMING_NOW}"))
         else:
             merged.timing = "Immediate rebuild was not queued. Publication remains pending a successful rebuild."
+    ai_failures: list[str] = []
     if command.action == "allow":
         context = allow_reply.reply_context(merged.domains, merged.entries, command.scope, merged.pr, merged.timing, request, state)
-        stage("reporter reply", lambda: ops.comment(number, allow_reply.reporter_comment(request.author, command.message, context, (actor or Actor("")).api_key)))
+        stage("reporter reply", lambda: ops.comment(number, allow_reply.reporter_comment(request.author, command.message, context, (actor or Actor("")).api_key, ai_failures)))
     stage("remove needs info", lambda: ops.remove_label(number, "needs info"))
     stage("issue closure", lambda: ops.close_issue(number, "completed"))
     if discord:
-        stage("Discord notification", lambda: discord.send(f"Configuration merged from #{number}.", plain_embed(number, issue["title"], merged.pr_url, command.action, closing), ping=False))
+        text = f"Configuration merged from #{number}."
+        embed = plain_embed(number, issue["title"], merged.pr_url, command.action, closing)
+        if ai_failures:
+            text += " The AI audience check failed, so the reporter reply used the neutral template."
+            embed["fields"] = [ai_failure_field([f"Reporter audience: {failure}" for failure in ai_failures])]
+        stage("Discord notification", lambda: discord.send(text, embed, ping=bool(ai_failures)))
     stage("success reaction", lambda: ops.react(comment_id, "rocket"))
     if merged.failures:
         failure_body = f"Configuration was merged in [#{merged.pr}]({merged.pr_url}); publication is still pending. Failed stages: {', '.join(merged.failures)}."

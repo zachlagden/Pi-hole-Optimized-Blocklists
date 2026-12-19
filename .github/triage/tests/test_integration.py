@@ -70,12 +70,12 @@ def test_run_issue_passes_observation_date_and_materials_before_ai(monkeypatch: 
             assert timezone == UTC
             return datetime(2031, 4, 11, tzinfo=UTC)
 
-    monkeypatch.setattr(cli.GitHub, "from_env", lambda: FakeGitHub())
+    monkeypatch.setattr(cli.GitHub, "from_env", lambda read_only=False: FakeGitHub())
     monkeypatch.setattr(cli, "datetime", Clock)
     monkeypatch.setattr(cli, "make_discord", lambda options: None)
     monkeypatch.setattr(cli, "classify_issue", lambda *args: (None, cli.LabelPlan()))
     monkeypatch.setattr(cli, "gather", lambda *args: item)
-    monkeypatch.setenv("MINIMAX_API_KEY", "fictional-test-key")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "fictional-test-key")
     seen: list[str] = []
 
     def review(evidence: Evidence, facts: str, api_key: str, previous: TriageState | None, today: date | None = None) -> ai_review.Review:
@@ -85,8 +85,12 @@ def test_run_issue_passes_observation_date_and_materials_before_ai(monkeypatch: 
         return ai_review.Review(recommendation="needs_info", confidence="low")
 
     monkeypatch.setattr(ai_review, "review", review)
-    monkeypatch.setattr(cli, "deliver", lambda *args: seen.append("deliver"))
-    options = argparse.Namespace(number=7, no_ai=False, repo_root=str(tmp_path), trigger="", no_discord=True)
+    def deliver(*args: Any) -> int:
+        seen.append("deliver")
+        return 0
+
+    monkeypatch.setattr(cli, "deliver", deliver)
+    options = argparse.Namespace(number=7, no_ai=False, repo_root=str(tmp_path), trigger="", no_discord=True, dry_run=False)
     assert cli.run_issue(options) == 0 and seen == ["review", "deliver"]
 
 

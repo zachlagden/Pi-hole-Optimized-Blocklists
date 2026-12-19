@@ -1,6 +1,6 @@
 import re
 
-from triage.ai_review import Review, for_publication
+from triage.ai_review import MODEL_NAME, UNAVAILABLE_NOTICE, Review, for_publication
 from triage.evidence import Evidence
 from triage.observations import probe_name
 from triage.live import cloaking_outcome
@@ -150,9 +150,9 @@ def facts_text(evidence: Evidence, signals: list[Signal], bar: tuple[bool, str] 
 def _review_block(review: Review | None) -> list[str]:
     if review is None:
         return []
-    heading = ["### AI view (MiniMax M3, advisory only)", ""]
+    heading = [f"### AI view ({MODEL_NAME}, advisory only)", ""]
     if review.error:
-        return heading + [f"The AI review failed: {safe(review.error, 200)}", ""]
+        return heading + [UNAVAILABLE_NOTICE, ""]
     review = for_publication(review)
     lines = heading + [
         f"**Suggests:** {review.recommendation.replace('_', ' ')} ({review.confidence} confidence)",
