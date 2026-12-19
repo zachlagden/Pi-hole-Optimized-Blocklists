@@ -27,3 +27,6 @@ pihole-optimizer
 .github/triage/.pytest_cache/
 __pycache__/
 triage-output/
+
+# Triage eval snapshots (frozen evidence, collected locally)
+.github/triage/evals/snapshots

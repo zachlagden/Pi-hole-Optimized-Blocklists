@@ -623,7 +623,7 @@ def tracked_text_files() -> list[Path]:
     roots = [REPO / ".github", REPO / "custom"]
     files = [path for root in roots for path in root.rglob("*") if path.is_file()]
     files += [path for path in REPO.iterdir() if path.is_file()]
-    skipped = {".venv", "__pycache__", ".pytest_cache", ".mypy_cache", "triage-output"}
+    skipped = {".venv", "__pycache__", ".pytest_cache", ".mypy_cache", "triage-output", "snapshots"}
     return [path for path in files if not skipped & set(path.parts) and path.name != "uv.lock"]
 
 
