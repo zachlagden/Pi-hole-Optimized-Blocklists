@@ -115,6 +115,38 @@ def _block_status(evidence: Evidence, blockers: list[str], present: bool | None,
     return ListingStatus(LISTED, f"Already listed upstream: {_names(feeds)} list {domain}. Whether the last build has it is unknown, because {_published_failure(evidence)}.{gap}", feeds=feeds)
 
 
+def _cname_status(evidence: Evidence) -> ListingStatus | None:
+    domain = evidence.domain
+    allow = evidence.request.kind == "allow"
+    for coverage in evidence.cname_coverage:
+        hop = coverage.domain
+        present = evidence.published.contains(hop) if evidence.published else None
+        lists = evidence.published.lists_with(hop) if evidence.published else []
+        feeds = tuple(coverage.sources)
+        if coverage.blocked_in:
+            where = f", which is in {_names(lists)} in {_build(evidence)}" if present else (
+                f", which is not in {_build(evidence)} yet" if present is False else ""
+            )
+            rule = "Pi-hole blocks a host when any name in its CNAME chain is blocked"
+            if allow:
+                return ListingStatus(
+                    LISTED,
+                    f"Blocked through a CNAME: {domain} points to {hop}, and {_names(feeds)} list {hop}{where}. {rule}, so an allow entry for {domain} itself changes nothing.",
+                    f"if it should be allowed, allow the CNAME target {hop}",
+                    feeds=feeds, published_in=tuple(lists),
+                )
+            return ListingStatus(LISTED, f"Already blocked through a CNAME: {domain} points to {hop}, and {_names(feeds)} list {hop}{where}. {rule}.", feeds=feeds, published_in=tuple(lists))
+        if allow and present:
+            cause = "is already allowed by whitelist.txt" if coverage.whitelisted else "is on no feed or custom list now"
+            return ListingStatus(
+                LEAVING,
+                f"Fixed but not published yet: {domain} points through a CNAME to {hop}, which {cause} but is still in {_names(lists)} in {_build(evidence)}. It leaves at the next weekly build.",
+                "reply that the entry leaves at the next weekly build, and close",
+                published_in=tuple(lists), handled=True,
+            )
+    return None
+
+
 def listing_status(evidence: Evidence) -> ListingStatus | None:
     if evidence.request.kind not in {"allow", "block"} or evidence.coverage is None:
         return None
@@ -122,6 +154,7 @@ def listing_status(evidence: Evidence) -> ListingStatus | None:
     present = published.contains(evidence.domain) if published else None
     lists = published.lists_with(evidence.domain) if published else []
     blockers = _blockers(evidence)
-    if evidence.request.kind == "allow":
-        return _allow_status(evidence, blockers, present, lists)
-    return _block_status(evidence, blockers, present, lists)
+    direct = _allow_status(evidence, blockers, present, lists) if evidence.request.kind == "allow" else _block_status(evidence, blockers, present, lists)
+    if direct.state in {LISTED, ALLOWED} or (direct.state == LEAVING and evidence.request.kind == "allow"):
+        return direct
+    return _cname_status(evidence) or direct

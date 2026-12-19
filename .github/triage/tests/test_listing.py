@@ -8,6 +8,7 @@ import pytest
 from triage import __main__ as cli
 from triage import ai_review, observations, published, render, signals
 from triage.coverage import build_coverage
+from triage.dns_chain import Chain
 from triage.evidence import Evidence
 from triage.issue_form import IssueRequest
 from triage.listing import ALLOWED, CLEAR, LEAVING, LISTED, UNKNOWN, listing_status
@@ -219,6 +220,7 @@ def test_gather_checks_the_published_lists_for_the_host_and_its_apex(monkeypatch
         return Published([PublishedList("all_domains.txt", {GOOGLEBOT}, "2026-12-13"), PublishedList("nsfw.txt")])
 
     monkeypatch.setattr(cli, "scan_sources", lambda sources, targets: [feed("spam404", "malicious")])
+    monkeypatch.setattr(cli.dns_chain, "resolve_host", lambda host: Chain(host))
     monkeypatch.setattr(cli.published, "search_published", search)
     request = IssueRequest(235, "allow", "[False Positive]", "Alex", "", GOOGLEBOT, GOOGLEBOT)
     item = Evidence(request, GOOGLEBOT, "googlebot.com")

@@ -52,11 +52,15 @@ def reporter_lines(reporter: Reporter | None, today: date) -> str:
     return "\n".join(lines)
 
 
+def _cname_sources(evidence: Evidence) -> str:
+    return "; ".join(f"through CNAME target {hop.domain}: {', '.join(hop.sources)}" for hop in evidence.cname_blocked)
+
+
 def triage_embed(evidence: Evidence, review: Review | None, report_url: str, today: date) -> dict:
     request = evidence.request
     vt = ", ".join(f"{v.domain} {v.malicious + v.suspicious}/{v.total}" for v in evidence.virustotal if v.found) or "no record"
     fields = [
-        {"name": "Blocking sources", "value": _trim(", ".join(evidence.blocking_sources) or "none"), "inline": True},
+        {"name": "Blocking sources", "value": _trim(", ".join(evidence.blocking_sources) or _cname_sources(evidence) or "none"), "inline": True},
         {"name": "VirusTotal", "value": _trim(vt), "inline": True},
         {"name": "Reporter (private)", "value": _trim(reporter_lines(evidence.reporter, today)), "inline": False},
     ]

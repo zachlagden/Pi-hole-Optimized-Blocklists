@@ -3,6 +3,8 @@ import re
 from triage.ai_review import MODEL_NAME, UNAVAILABLE_NOTICE, Review, for_publication
 from triage.evidence import Evidence
 from triage.listing import listing_status
+from triage.listparse import entry_blocks
+from triage.page_hosts import describe as describe_page
 from triage.observations import probe_name
 from triage.live import cloaking_outcome
 from triage.publication_safety import trim_sentences
@@ -30,13 +32,26 @@ def repo_lines(evidence: Evidence) -> list[str]:
 
 def coverage_lines(evidence: Evidence) -> list[str]:
     lines = []
-    for coverage in (evidence.coverage, evidence.apex_coverage):
+    hops = set(evidence.cname_hops)
+    for coverage in (evidence.coverage, evidence.apex_coverage, *evidence.cname_coverage):
         if coverage is None:
             continue
         lists = ", ".join(f"`{name}`" for name in coverage.blocked_in) or "no list"
         suffix = " (whitelisted, so removed at build)" if coverage.whitelisted and any(coverage.by_list.values()) else ""
-        lines.append(f"Next build, from today's feeds and custom lists: `{coverage.domain}` would be in {lists}{suffix}")
+        label = "CNAME target " if coverage.domain in hops else ""
+        lines.append(f"Next build, from today's feeds and custom lists: {label}`{coverage.domain}` would be in {lists}{suffix}")
     return lines
+
+
+def cname_lines(evidence: Evidence) -> list[str]:
+    chain = evidence.cname
+    if chain is None:
+        return []
+    if chain.error:
+        return [f"CNAME chain: not checked ({safe(chain.error, 80)})"]
+    if not chain.hops:
+        return []
+    return ["CNAME chain: " + " → ".join(f"`{name}`" for name in chain.names) + ". Pi-hole blocks a host when any name in its chain is blocked"]
 
 
 def published_lines(evidence: Evidence) -> list[str]:
@@ -46,7 +61,7 @@ def published_lines(evidence: Evidence) -> list[str]:
     checked = [item for item in published.lists if not item.error]
     built = f" (built {published.built})" if published.built else ""
     lines = []
-    for domain in dict.fromkeys([evidence.domain, evidence.apex]):
+    for domain in dict.fromkeys([evidence.domain, evidence.apex, *evidence.cname_hops]):
         found = ", ".join(f"`{name}`" for name in published.lists_with(domain))
         if found:
             lines.append(f"Published lists{built}: `{domain}` is in {found}")
@@ -63,7 +78,7 @@ def listing_lines(evidence: Evidence) -> list[str]:
 
 
 def repository_lines(evidence: Evidence) -> list[str]:
-    return listing_lines(evidence) + repo_lines(evidence) + coverage_lines(evidence) + published_lines(evidence)
+    return listing_lines(evidence) + repo_lines(evidence) + cname_lines(evidence) + coverage_lines(evidence) + published_lines(evidence)
 
 
 def source_rows(evidence: Evidence) -> list[str]:
@@ -71,7 +86,10 @@ def source_rows(evidence: Evidence) -> list[str]:
     for result in evidence.listing_sources:
         for entry in result.entries:
             form = f"`||{entry.domain}^` (with subdomains)" if entry.subdomains else f"`{entry.domain}`"
-            effect = "blocks it" if result.blocks(evidence.domain) else "blocks that host only"
+            hop = next((hop for hop in evidence.cname_hops if entry_blocks(entry, hop)), None)
+            effect = "blocks it" if result.blocks(evidence.domain) else (
+                f"blocks CNAME target `{hop}`, so Pi-hole blocks it" if hop else "blocks that host only"
+            )
             rows.append(f"| {result.source.name} | {result.source.category} | {form} | {effect} |")
     return rows
 
@@ -135,6 +153,7 @@ def live_lines(evidence: Evidence) -> list[str]:
         if fetch.script_redirects:
             targets = ", ".join(f"`{safe(url, 120)}`" for url in fetch.script_redirects)
             lines.append(f"Its script sends the browser on to {targets}")
+    lines += [safe(describe_page(page, evidence.domain), 600) for page in evidence.page_references]
     if evidence.capture:
         capture = evidence.capture
         outcome = getattr(capture, "outcome", "") or ("failed" if capture.error else "captured")
