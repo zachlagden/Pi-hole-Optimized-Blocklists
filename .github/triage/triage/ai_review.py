@@ -31,6 +31,9 @@ REVIEW_MAX_TOKENS = 16000
 CLASSIFIER_MAX_TOKENS = 4000
 ERROR_DETAIL_LIMIT = 300
 UNAVAILABLE_NOTICE = "The AI review was unavailable for this run. The evidence in this report is unaffected."
+LISTING_STATUS = "listing.status"
+LISTING_REASON = "The listing status at the top of this report."
+NO_REASON = "No referenced observation facts were selected for publication."
 MENTION_RE = re.compile(r"@(?=[A-Za-z0-9-])")
 RECOMMENDATIONS = {"block", "allow", "decline", "already_handled", "needs_info"}
 CONFIDENCES = {"low", "medium", "high"}
@@ -607,8 +610,8 @@ def for_publication(review: Review) -> Review:
         and finding.get("observation_id") in known
         and known[finding["observation_id"]].image
     ]
-    reasons = [fact for identifier in review.reason_observation_ids if identifier in known
-               if (fact := known[identifier].public_fact())]
+    cited = [identifier for identifier in review.reason_observation_ids if identifier in known]
+    reasons = [fact for identifier in cited if identifier != LISTING_STATUS if (fact := known[identifier].public_fact())]
     reasons += [
         f"AI visual assessment (advisory) of {public_text(known[finding['observation_id']].source, 160)}: "
         f"{VISUAL_FINDINGS[finding['finding']]}."
@@ -652,7 +655,7 @@ def for_publication(review: Review) -> Review:
         review,
         recommendation=recommendation,
         confidence=confidence if confidence in CONFIDENCES else "low",
-        reasons=reasons or ["No referenced observation facts were selected for publication."],
+        reasons=reasons or [LISTING_REASON if LISTING_STATUS in cited else NO_REASON],
         site=site,
         site_observation_ids=site_ids,
         impact=review.impact if review.impact in IMPACT_LABELS else "",

@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date
 
 import pytest
@@ -80,6 +81,23 @@ def test_listing_summary_is_stated_once_outside_the_ai_view() -> None:
     evidence_block = report[report.index("<details>"):]
     assert "Listing status" not in evidence_block and SUMMARY not in evidence_block
     assert "- Already allowed by `whitelist.txt` line 40: `shop.example` (exact)" in evidence_block
+
+
+def test_listing_summary_is_not_repeated_as_an_ai_reason() -> None:
+    item = allowed_but_published()
+    review = ai_review.Review(
+        recommendation="already_handled", confidence="high", observations=observations.collect(item, date(2031, 4, 11)),
+        reason_observation_ids=["listing.status", "repo.allow.0"], supporting_observation_ids=["listing.status"],
+    )
+    report = render.comment_markdown(item, [], None, review, [])
+    assert report.count(SUMMARY) == 1 and report.index(SUMMARY) < report.index("### AI view (")
+    assert "- Already allowed by whitelist.txt line 40: shop.example (exact)." in report
+    assert ai_review.LISTING_REASON not in report
+    alone = render.comment_markdown(item, [], None, replace(review, reason_observation_ids=["listing.status"]), [])
+    assert alone.count(SUMMARY) == 1 and f"- {ai_review.LISTING_REASON}" in alone
+    assert ai_review.NO_REASON not in alone
+    none = render.comment_markdown(item, [], None, replace(review, reason_observation_ids=[]), [])
+    assert f"- {ai_review.NO_REASON}" in none
 
 
 def test_block_request_names_the_host_and_category_and_keeps_the_corroboration_line() -> None:
