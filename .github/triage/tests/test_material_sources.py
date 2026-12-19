@@ -119,9 +119,14 @@ def test_issue_238_links_are_read_and_the_linked_lines_quoted(monkeypatch: pytes
     )
     item = Evidence(request(ISSUE_238_EVIDENCE), "fcheats.com", "fcheats.com", materials=found)
     report = render.comment_markdown(item, [], None, None, [])
-    assert "Attributed source excerpt: Linked line 4845 of main-blacklist.txt at 234b677586 reads: fcheats.com." in report
-    assert "reads: https://raw.githubusercontent.com/Spam404/lists/master/main-blacklist.txt / spam404 / malicious." in report
-    assert "Attributed source excerpt: RDAP registration record for fcheats.com: registered 2025-05-21, expires 2027-05-21" in report
+    assert (config.quote_lead, config.quote) == (
+        "line 55 of blocklists.conf at b6304163ca", ("https://raw.githubusercontent.com/Spam404/lists/master/main-blacklist.txt|spam404|malicious",),
+    )
+    assert (f"- `{CONF_BLOB}` (issue body): line 55 of blocklists.conf at b6304163ca reads "
+            "`https://raw.githubusercontent.com/Spam404/lists/master/main-blacklist.txt|spam404|malicious`") in report
+    assert "(issue body): line 4845 of main-blacklist.txt at 234b677586 reads `fcheats.com`" in report
+    assert "(issue body): excerpt: RDAP registration record for fcheats.com: registered 2025-05-21, expires 2027-05-21" in report
+    assert " / spam404 / malicious" not in report and "File read from raw.githubusercontent.com" not in report
     facts = observations.collect(item)
     assert not any(o.id.startswith("link.") for o in facts)
     assert [o.kind for o in facts if o.id.startswith("material.text.")] == ["fetched_corroboration"] * 3
@@ -142,9 +147,14 @@ def test_scanner_pages_and_list_downloads_are_listed_but_never_requested(monkeyp
         assert (by_url[url].kind, by_url[url].outcome, by_url[url].note) == ("list download", "not fetched", LIST_NOTE)
     item = Evidence(request(body), "fcheats.com", "fcheats.com", materials=found)
     report = render.comment_markdown(item, [], None, None, [])
-    assert ("- scanner from comment #9: `https://www.virustotal.com/gui/domain/fcheats.com/detection`; not fetched "
-            "(content not inspected). The bot's own VirusTotal lookup covers this.") in report
-    assert "not fetched (content not inspected). The published-list check in this report covers this download." in report
+    scanners = [line for line in report.splitlines() if line.startswith("- Scanner pages, which the bot does not fetch.")]
+    assert len(scanners) == 1 and report.count("Scanner pages") == 1
+    for url in ["https://www.virustotal.com/gui/domain/fcheats.com/detection", "https://safeweb.norton.com/report/show?url=fcheats.com",
+                "https://gridinsoft.com/online-virus-scanner/url/fcheats-com"]:
+        assert f"`{url}`" in scanners[0]
+    downloads = [line for line in report.splitlines() if line.startswith("- List downloads, not fetched because")]
+    assert len(downloads) == 1 and "`https://lists.zachlagden.uk/lists/comprehensive.txt`" in downloads[0]
+    assert "Scanner result pages need a browser session" not in report
 
 
 def test_scanner_links_do_not_use_the_fetch_limit(monkeypatch: pytest.MonkeyPatch) -> None:

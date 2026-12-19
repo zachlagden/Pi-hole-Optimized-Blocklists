@@ -10,7 +10,7 @@ from typing import TypeVar
 
 from triage import (
     ai_review, command_runner, dns_chain, domain_extraction, lint, live, page_hosts, published, render, reputation, rerun,
-    scheduled, screenshot, signals, titles, wayback,
+    scheduled, screenshot, signals, titles, verdict, wayback,
 )
 from triage.coverage import build_coverage
 from triage.discord import AI_SKIPPED_NOTICE, Discord, ai_failure_field, plain_embed, triage_embed
@@ -28,6 +28,7 @@ from triage.typosquat import find_lookalikes
 
 T = TypeVar("T")
 CACHE_DIR = Path.home() / ".cache" / "issue-triage"
+DISCORD_LEAD_LIMIT = 1200
 
 
 def attempt(evidence: Evidence, label: str, action: Callable[[], T], default: T) -> T:
@@ -154,6 +155,7 @@ def ai_key_missing(options: argparse.Namespace) -> bool:
 def deliver(
     github: GitHub, discord: Discord | None, options, number: int, comment: str | None, embed: dict, png: bytes | None,
     plan: LabelPlan, text: str | None = None, failures: list[str] | None = None, title: titles.TitlePlan | None = None,
+    lead: str = "",
 ) -> int:
     if failures:
         embed.setdefault("fields", []).append(ai_failure_field(failures))
@@ -179,7 +181,8 @@ def deliver(
     if discord:
         default = "Triage ran again on an issue." if options.rerun else "New issue needs your review."
         notice = " An AI call failed in this run. The details are in the embed below." if failures else ""
-        discord.send((text or default) + notice + (f"\n{AI_SKIPPED_NOTICE}" if skipped else ""), embed, png, ping=True)
+        opening = f"{lead[:DISCORD_LEAD_LIMIT]}\n" if lead else ""
+        discord.send(opening + (text or default) + notice + (f"\n{AI_SKIPPED_NOTICE}" if skipped else ""), embed, png, ping=True)
     return 0
 
 
@@ -236,7 +239,8 @@ def run_issue(options: argparse.Namespace) -> int:
     text = rerun.rerun_text(previous, state, options.trigger) if previous else None
     png = evidence.capture.png if evidence.capture else None
     failures = ai_failures(classification, review, title, extraction)
-    return deliver(github, discord, options, request.number, comment, embed, png, plan, text, failures, title)
+    lead = verdict.build(evidence, found).line()
+    return deliver(github, discord, options, request.number, comment, embed, png, plan, text, failures, title, lead)
 
 
 def run_invalid_domain(

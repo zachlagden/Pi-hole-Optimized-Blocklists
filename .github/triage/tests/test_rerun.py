@@ -175,7 +175,7 @@ def test_state_written_before_already_handled_existed_still_loads() -> None:
         from_issue(issue(BODY)), state, ai_review.Review(recommendation="already_handled", confidence="high"), "an edit", [],
     )
     assert next_one.recommendation == "already_handled"
-    assert next_one.history[-1].endswith("re-run after an edit, decline to already handled (high)")
+    assert next_one.history[-1].endswith("The AI view changed from decline to already handled (high confidence).")
 
 
 def test_already_handled_clears_needs_info_like_any_decision() -> None:

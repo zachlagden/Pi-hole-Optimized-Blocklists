@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from triage import __main__ as cli
-from triage import ai_review, observations, published, render, signals
+from triage import ai_review, observations, published, render, signals, verdict
 from triage.coverage import build_coverage
 from triage.dns_chain import Chain
 from triage.evidence import Evidence
@@ -106,12 +106,14 @@ def test_arcaleus_dropped_from_feeds_and_lists_is_clear_with_a_close_step() -> N
         "published on 2026-12-13. A Pi-hole that still blocks it holds an older copy of the list."
     )
     found = signals.collect(item, date(2026, 12, 19))
-    assert found[0].lean == signals.NOTE
-    assert found[0].text.endswith("Suggested next step: reply that updating gravity (pihole -g) clears it, and close")
+    assert not any(status.summary in signal.text for signal in found)
+    assert verdict.build(item, found).next_step == "Reply that updating gravity (pihole -g) clears it, and close."
     status_observation = next(o for o in observations.collect(item, date(2026, 12, 19)) if o.id == "listing.status")
     assert status_observation.kind == "bot_measurement" and status_observation.supports == ("already_handled",)
     report = render.comment_markdown(item, found, None, None, [])
-    assert "- Listing status: Not blocked by this project now: no feed or custom list has arcaleus.com now" in report
+    assert "- **Listing status:** Not blocked by this project now: no feed or custom list has arcaleus.com now" in report
+    assert "- **Suggested next step:** Reply that updating gravity (pihole -g) clears it, and close." in report
+    assert report.count(status.summary) == 1
     assert "- Published lists (built 2026-12-13): `arcaleus.com` is not in `all_domains.txt`, `nsfw.txt`" in report
     assert "would be in no list" in report and "would be in: none" not in report
 
@@ -124,9 +126,9 @@ def test_googlebot_host_delisted_upstream_but_still_published_leaves_at_next_bui
         f"Fixed but not published yet: no feed or custom list has {GOOGLEBOT} now, but it is still in all_domains.txt "
         "in the lists published on 2026-12-13. It leaves at the next weekly build."
     )
-    assert signals.collect(item, date(2026, 12, 19))[0].text.endswith(
-        "Suggested next step: reply that the entry leaves at the next weekly build, and close unless the host should "
-        "also be allowed to keep a feed from adding it again"
+    assert verdict.build(item, signals.collect(item, date(2026, 12, 19))).next_step == (
+        "Reply that the entry leaves at the next weekly build, and close unless the host should "
+        "also be allowed to keep a feed from adding it again."
     )
     facts = [o.fact for o in observations.collect(item, date(2026, 12, 19)) if o.id.startswith("published.")]
     assert facts == [
@@ -140,7 +142,9 @@ def test_still_listed_false_positive_names_the_feeds_and_has_no_close_step() -> 
     status = listing_status(item)
     assert status is not None and status.state == LISTED and not status.handled and status.feeds == ("spam404",)
     assert status.summary == "Still listed: spam404 list fcheats.com, and it is in all_domains.txt in the lists published on 2026-12-13."
-    assert not any("Suggested next step" in signal.text for signal in signals.collect(item, date(2026, 12, 19)))
+    found = signals.collect(item, date(2026, 12, 19))
+    assert verdict.build(item, found).next_step == ""
+    assert "Suggested next step" not in render.comment_markdown(item, found, None, None, [])
     status_observation = next(o for o in observations.collect(item) if o.id == "listing.status")
     assert status_observation.supports == ()
 
@@ -157,7 +161,9 @@ def test_whitelisted_host_still_in_the_published_lists_is_leaving() -> None:
 
 @pytest.mark.parametrize("errors,sources,expected", [
     ({"all_domains.txt": "ReadTimeout"}, None, "the published lists could not be checked: all_domains.txt (ReadTimeout)"),
-    ({}, [feed("spam404", "malicious", error="HTTP 500")], "1 feeds could not be checked (spam404)"),
+    ({}, [feed("spam404", "malicious", error="HTTP 500")], "1 feed could not be checked (spam404)"),
+    ({}, [feed("spam404", "malicious", error="HTTP 500"), feed("noisy_feed", "malicious", error="HTTP 429")],
+     "2 feeds could not be checked (spam404, noisy_feed)"),
     ({}, [], "the upstream feeds could not be checked"),
 ])
 def test_failed_checks_give_unknown_and_no_close_step(errors: dict[str, str], sources: list[SourceResult] | None, expected: str) -> None:
@@ -165,7 +171,9 @@ def test_failed_checks_give_unknown_and_no_close_step(errors: dict[str, str], so
     status = listing_status(item)
     assert status is not None and status.state == UNKNOWN and not status.handled and not status.next_step
     assert expected in status.summary
-    assert not any("Suggested next step" in signal.text for signal in signals.collect(item, date(2026, 12, 19)))
+    found = signals.collect(item, date(2026, 12, 19))
+    assert verdict.build(item, found).next_step == ""
+    assert "Suggested next step" not in render.comment_markdown(item, found, None, None, [])
     if errors:
         assert "- Published `all_domains.txt` could not be checked (ReadTimeout), so whether it holds the domain is unknown" in render.comment_markdown(item, [], None, None, [])
 
@@ -175,7 +183,7 @@ def test_block_request_for_a_published_host_reads_as_already_blocked() -> None:
     status = listing_status(item)
     assert status is not None and status.state == LISTED and status.handled
     assert status.summary == "Already blocked: spam404 list fcheats.com, and it is in all_domains.txt in the lists published on 2026-12-13."
-    assert signals.collect(item, date(2026, 12, 19))[0].text.endswith("Suggested next step: reply that the lists already block it, and close")
+    assert verdict.build(item, signals.collect(item, date(2026, 12, 19))).next_step == "Reply that the lists already block it, and close."
     assert next(o for o in observations.collect(item) if o.id == "listing.status").supports == ("already_handled",)
 
 

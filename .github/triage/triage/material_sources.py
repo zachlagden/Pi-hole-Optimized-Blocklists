@@ -83,6 +83,19 @@ def quote_lines(text: str, raw: RawFile, limit: int) -> str:
     return f"{head}{around}: {quoted}"[:limit]
 
 
+def _verbatim(line: str) -> str:
+    return " ".join(line.split())[:MAX_LINE_CHARS]
+
+
+def linked_lines(text: str, raw: RawFile) -> tuple[str, tuple[str, ...]]:
+    lines = text.splitlines()
+    if raw.first is None or raw.last is None or raw.first < 1 or raw.first > len(lines):
+        return "", ()
+    last = min(raw.last, len(lines), raw.first + MAX_QUOTED_LINES - 1)
+    where = f"line {raw.first}" if last == raw.first else f"lines {raw.first} to {last}"
+    return f"{where} of {raw.name} at {raw.ref}", tuple(_verbatim(lines[number - 1]) for number in range(raw.first, last + 1))
+
+
 def _event_date(value: object) -> str:
     try:
         return date.fromisoformat(str(value)[:10]).isoformat()

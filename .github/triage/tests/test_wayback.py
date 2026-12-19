@@ -105,6 +105,27 @@ def test_no_pointer_without_one_feed_a_recent_registration_and_a_gap(item: Evide
     assert not any("re-registered" in signal.text for signal in signals.collect(item, TODAY))
 
 
+def copies(*years: int) -> ArchiveHistory:
+    return ArchiveHistory("shop.example", tuple(date(year, 6, 1) for year in years))
+
+
+@pytest.mark.parametrize("archive,registered,expected", [
+    (copies(2026), None, "Wayback Machine holds copies of shop.example that returned HTTP 200, all from 2026."),
+    (copies(2026, 2026), date(2026, 3, 20), "Wayback Machine holds copies of shop.example that returned HTTP 200, all from 2026."),
+    (copies(2024, 2025, 2026), None, "Wayback Machine holds copies of shop.example that returned HTTP 200 for every year from 2024 to 2026."),
+    (copies(2016, 2017, 2021), None,
+     "Wayback Machine holds copies of shop.example that returned HTTP 200, the first in 2016 and the last in 2021 (years with a copy: 2016 to 2017, 2021)."),
+    (copies(2012), date(2025, 5, 21),
+     "Wayback Machine holds copies of shop.example that returned HTTP 200, all from 2012. "
+     "It holds none from 2013 to 2024, the years before the current registration began on 2025-05-21."),
+    (copies(), None, "Wayback Machine holds no copy of shop.example that returned HTTP 200."),
+])
+def test_archive_sentence_never_names_one_year_as_first_and_last(archive: ArchiveHistory, registered: date | None, expected: str) -> None:
+    sentence = describe(archive, registered)
+    assert sentence == expected
+    assert "the first in 2026 and the last in 2026" not in sentence
+
+
 def test_history_is_an_observation_and_a_reputation_line() -> None:
     item = evidence()
     observation = next(o for o in observations.collect(item, TODAY) if o.id == "history.wayback")

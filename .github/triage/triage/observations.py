@@ -7,7 +7,7 @@ from triage.email_reply import is_notification_url
 from triage.evidence import Evidence
 from triage.issue_form import NO_RESPONSE, domain_source_text, parse_sections
 from triage.listing import listing_status
-from triage.live import URL_RE, content_outcome
+from triage.live import NON_PUBLIC_DESTINATION, URL_RE, content_outcome
 from triage.page_hosts import describe as describe_page
 from triage.policy import MIN_REPUTABLE_VT_HITS, SHARED_PATH_HOSTS, THREAT_INTEL_SOURCES
 from triage.publication_safety import public_text, safe_data, trim_sentences
@@ -79,11 +79,11 @@ def collect(
             f"{evidence.domain} serves unrelated users; a domain-wide block is prohibited.", ("decline",))
     for index, match in enumerate(evidence.custom):
         add(f"repo.block.{index}", "bot_measurement", match.path,
-            f"Already blocked by {match.entry} at line {match.line} ({match.how}).",
+            f"Already blocked by {match.path} line {match.line}: {match.entry} ({match.how}).",
             ("already_handled",) if evidence.request.kind == "block" else ())
     for index, match in enumerate(evidence.whitelist):
         add(f"repo.allow.{index}", "bot_measurement", "whitelist.txt",
-            f"Already allowed by {match.entry} at line {match.line} ({match.how}).",
+            f"Already allowed by whitelist.txt line {match.line}: {match.entry} ({match.how}).",
             ("allow", "already_handled") if evidence.request.kind == "allow" else ())
     for index, result in enumerate(evidence.sources):
         if result.error:
@@ -198,7 +198,7 @@ def collect(
         if comment.body.strip():
             add(f"report.comment.{index}", "reporter_claim", f"issue comment by {comment.author} ({comment.role})",
                 f"Comment supplied: {comment.body}", publishable=False)
-    inspected: set[str] = {fetch.start for fetch in evidence.fetches + evidence.quoted_fetches if fetch.status is not None}
+    covered: set[str] = {fetch.start for fetch in evidence.fetches + evidence.quoted_fetches if fetch.status is not None}
     for index, material in enumerate(getattr(evidence, "materials", ())):
         url = str(getattr(material, "url", ""))
         status = str(getattr(material, "status", "unrecorded"))
@@ -209,12 +209,11 @@ def collect(
         text = str(getattr(material, "text", "") or "")
         image_id = f"material.image.{index}"
         image = image_id in image_ids
-        if image or text:
-            inspected.add(url)
+        covered.add(url)
         add(f"material.{index}", "bot_measurement", source,
             f"Submitted {getattr(material, 'kind', 'link')} {url}: outcome {outcome}; status {status}; "
             f"{'content supplied to model' if image or text else 'uninspected content'}. {note} "
-            f"Collection limitation: {error or 'none'}.")
+            f"Collection limitation: {error or 'none'}.", publishable=error != NON_PUBLIC_DESTINATION)
         if text:
             add(f"material.text.{index}", "fetched_corroboration", f"{source}: {url}", f"Fetched source supplied: {text}",
                 public=f"Fetched source, unverified: {text}")
@@ -225,7 +224,7 @@ def collect(
     urls = list(dict.fromkeys(url.rstrip(".,;:!?") for url in URL_RE.findall(raw_text)))
     urls = [url for url in urls if not is_notification_url(url)]
     for index, url in enumerate(urls):
-        if url not in inspected and urldefrag(url)[0] not in inspected:
+        if url not in covered and urldefrag(url)[0] not in covered:
             add(f"link.{index}", "reporter_claim", "issue link or attachment", f"Uninspected link/attachment: {url}",
                 public=f"Uninspected link/attachment from the issue: {url}")
     return observations
