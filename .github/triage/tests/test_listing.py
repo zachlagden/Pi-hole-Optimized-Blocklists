@@ -157,7 +157,9 @@ def test_whitelisted_host_still_in_the_published_lists_is_leaving() -> None:
 
 @pytest.mark.parametrize("errors,sources,expected", [
     ({"all_domains.txt": "ReadTimeout"}, None, "the published lists could not be checked: all_domains.txt (ReadTimeout)"),
-    ({}, [feed("spam404", "malicious", error="HTTP 500")], "1 feeds could not be checked (spam404)"),
+    ({}, [feed("spam404", "malicious", error="HTTP 500")], "1 feed could not be checked (spam404)"),
+    ({}, [feed("spam404", "malicious", error="HTTP 500"), feed("noisy_feed", "malicious", error="HTTP 429")],
+     "2 feeds could not be checked (spam404, noisy_feed)"),
     ({}, [], "the upstream feeds could not be checked"),
 ])
 def test_failed_checks_give_unknown_and_no_close_step(errors: dict[str, str], sources: list[SourceResult] | None, expected: str) -> None:

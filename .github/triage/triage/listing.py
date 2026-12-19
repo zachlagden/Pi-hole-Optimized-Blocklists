@@ -43,7 +43,8 @@ def _unchecked(evidence: Evidence) -> str:
     if not evidence.sources:
         return "the upstream feeds could not be checked"
     failed = [result.source.name for result in evidence.failed_sources]
-    return f"{len(failed)} feeds could not be checked ({_names(failed)})" if failed else ""
+    noun = "feed" if len(failed) == 1 else "feeds"
+    return f"{len(failed)} {noun} could not be checked ({_names(failed)})" if failed else ""
 
 
 def _allow_status(evidence: Evidence, blockers: list[str], present: bool | None, lists: list[str]) -> ListingStatus:

@@ -54,10 +54,13 @@ def describe(history: ArchiveHistory, registered: date | None) -> str:
     years = history.years
     if not years:
         return f"Wayback Machine holds no copy of {history.domain} that returned HTTP 200."
-    text = (
-        f"Wayback Machine holds copies of {history.domain} that returned HTTP 200, the first in {years[0]} and the last in "
-        f"{years[-1]} (years with a copy: {year_ranges(years)})."
-    )
+    held = f"Wayback Machine holds copies of {history.domain} that returned HTTP 200"
+    if len(years) == 1:
+        text = f"{held}, all from {years[0]}."
+    elif years[-1] - years[0] + 1 == len(years):
+        text = f"{held} for every year from {years[0]} to {years[-1]}."
+    else:
+        text = f"{held}, the first in {years[0]} and the last in {years[-1]} (years with a copy: {year_ranges(years)})."
     if gap := history.gap_before(registered):
         text += f" It holds none from {gap[0]} to {gap[1]}, the years before the current registration began on {registered}."
     return text
