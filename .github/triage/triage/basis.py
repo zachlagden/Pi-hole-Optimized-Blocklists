@@ -1,15 +1,18 @@
 from dataclasses import dataclass
 from datetime import date
 
+from triage import live, screenshot
 from triage.evidence import Evidence
-from triage.policy import FP_PRONE_SOURCES, THREAT_INTEL_SOURCES
-from triage.signals import reregistration
+from triage.policy import FP_PRONE_SOURCES, IMITATION_MAX_AGE_DAYS, THREAT_INTEL_SOURCES
+from triage.signals import registered_on, reregistration
 
 LONE_FEED = "basis.lone_feed"
 REREGISTERED = "basis.reregistered"
 ENDPOINT = "basis.endpoint"
+IMITATION = "basis.imitation"
 ALLOW_BASES = (LONE_FEED, REREGISTERED)
 ENDPOINT_CATEGORIES = {"advertising", "tracking"}
+IMITATION_CATEGORY = "malicious"
 SOURCE = "publication check by the bot"
 CEILING = "at medium confidence at most"
 
@@ -95,6 +98,51 @@ def endpoint(evidence: Evidence, restricted: bool) -> Basis | None:
     )
 
 
+def pages_seen(evidence: Evidence) -> list[bool]:
+    probes = evidence.fetches + evidence.quoted_fetches
+    seen = [bool(fetch.password_field) for fetch in probes if live.rendered_own_page(fetch, evidence.domain)]
+    capture = evidence.capture
+    if capture and screenshot.rendered_own_page(capture, evidence.domain):
+        seen.append(bool(getattr(capture, "password_field", False)))
+    return seen
+
+
+def _days(count: int) -> str:
+    return "1 day" if count == 1 else f"{count} days"
+
+
+def imitation(evidence: Evidence, today: date, restricted: bool) -> Basis | None:
+    request = evidence.request
+    found = evidence.imitation
+    if request.kind != "block" or (request.category or IMITATION_CATEGORY) != IMITATION_CATEGORY or found is None:
+        return None
+    if restricted or evidence.platform or evidence.whitelist:
+        return None
+    registered = registered_on(evidence)
+    if registered is None or not 0 <= (today - registered).days <= IMITATION_MAX_AGE_DAYS:
+        return None
+    pages = pages_seen(evidence)
+    if not all(pages):
+        return None
+    shown = (
+        "every page the bot loaded from the host has a password field" if pages
+        else "the bot could not load a page from the host, so it has not seen what the site shows"
+    )
+    grounds = (
+        f"The name imitates {found.service}: {found.reason}. The domain was registered "
+        f"{_days((today - registered).days)} ago, and {shown}."
+    )
+    return Basis(
+        IMITATION,
+        f"The bot's own check passed. {grounds} A block recommendation whose entry names the reviewed host can be "
+        f"published on this, {CEILING}. The check does not show what the site does.",
+        f"Advisory: this rests on the hostname and the age of the domain, not on a harmful page the bot saw. {grounds}",
+    )
+
+
 def collect(evidence: Evidence, today: date, restricted: bool) -> list[Basis]:
-    found = [lone_feed(evidence), reregistered(evidence, today), endpoint(evidence, restricted)]
+    found = [
+        lone_feed(evidence), reregistered(evidence, today), endpoint(evidence, restricted),
+        imitation(evidence, today, restricted),
+    ]
     return [basis for basis in found if basis is not None]

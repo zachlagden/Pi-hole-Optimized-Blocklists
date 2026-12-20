@@ -1,14 +1,15 @@
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Literal
-from urllib.parse import urldefrag, urlsplit
+from urllib.parse import urldefrag
 
 from triage import basis
 from triage.email_reply import is_notification_url
 from triage.evidence import Evidence
 from triage.issue_form import NO_RESPONSE, domain_source_text, parse_sections
 from triage.listing import listing_status
-from triage.live import NON_PUBLIC_DESTINATION, URL_RE, content_outcome
+from triage import screenshot
+from triage.live import NON_PUBLIC_DESTINATION, URL_RE, on_host, rendered_own_page
 from triage.page_hosts import describe as describe_page
 from triage.policy import MIN_REPUTABLE_VT_HITS, SHARED_PATH_HOSTS, THREAT_INTEL_SOURCES
 from triage.publication_safety import public_text, safe_data, trim_sentences
@@ -49,14 +50,6 @@ def probe_name(profile: str) -> str:
     if profile == "google referral":
         return "HTTP probe with Google Referer (not a crawler)"
     return f"{profile} HTTP probe"
-
-
-def _target_url(url: str, domain: str) -> bool:
-    try:
-        parts = urlsplit(url)
-        return parts.scheme in {"http", "https"} and parts.hostname == domain
-    except ValueError:
-        return False
 
 
 def collect(
@@ -166,15 +159,10 @@ def collect(
         fact = f"HTTP {fetch.status}; final URL {fetch.final_url or 'unknown'}." if fetch.status is not None else (
             f"Probe failed: {fetch.error or 'unknown error'}; browser availability is not established."
         )
-        usable = (
-            fetch.outcome in {"unknown", "rendered"}
-            and content_outcome(fetch.status, fetch.title + " " + fetch.excerpt, fetch.error) == "rendered"
-            and _target_url(fetch.final_url, evidence.domain)
-        )
         probe = probe_name(fetch.profile)
-        add(f"probe.{index}", "bot_measurement", source, fact, usable_target_content=usable,
+        add(f"probe.{index}", "bot_measurement", source, fact, usable_target_content=rendered_own_page(fetch, evidence.domain),
             public=f"{probe[:1].upper()}{probe[1:]} of {fetch.start or fetch.final_url}: {fact}",
-            host_measurement=_target_url(fetch.start or fetch.final_url, evidence.domain))
+            host_measurement=on_host(fetch.start or fetch.final_url, evidence.domain))
         if fetch.title or fetch.excerpt:
             add(f"probe.text.{index}", "website_text", source,
                 f"Page supplied title {fetch.title!r}; excerpt {fetch.excerpt!r}.",
@@ -183,17 +171,13 @@ def collect(
         add(f"provider.{index}", "website_text", "HTTP page title substring heuristic (website-controlled)", flag)
     capture = evidence.capture
     if capture:
-        outcome = getattr(capture, "outcome", "") or ("failed" if capture.error else "captured")
+        outcome = screenshot.recorded_outcome(capture)
         status = getattr(capture, "status", None)
-        usable = (
-            outcome == "rendered"
-            and content_outcome(status, capture.text, capture.error) == "rendered"
-            and _target_url(capture.final_url, evidence.domain)
-        )
         add("browser", "bot_measurement", "browser capture",
             f"Browser outcome: {outcome}; HTTP status {status if status is not None else 'unrecorded'}; "
             f"final URL {capture.final_url or 'unknown'}; error {capture.error or 'none'}.",
-            usable_target_content=usable, host_measurement=_target_url(capture.final_url, evidence.domain))
+            usable_target_content=screenshot.rendered_own_page(capture, evidence.domain),
+            host_measurement=on_host(capture.final_url, evidence.domain))
         if "browser.image" in image_ids:
             add("browser.image", "fetched_corroboration", f"browser screenshot at {capture.final_url}",
                 "A bounded browser screenshot was supplied to the review model; its interpretation is advisory.", image=True)
