@@ -1,146 +1,158 @@
-# Pi-hole Optimized Blocklists
+<!-- graphic:banner:start -->
+<p align="center">
+  <picture>
+    <source media="(max-width: 767px)" srcset=".github/readme/banner-narrow.bdb6ed77.svg">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/banner-dark.37124861.svg">
+    <img src=".github/readme/banner-light.4bd0747f.svg" alt="Pi-hole Optimized Blocklists. Deduplicated blocklists for Pi-hole, rebuilt every week.">
+  </picture>
+</p>
+<!-- graphic:banner:end -->
 
-<div align="center">
+Ready-made blocklists for [Pi-hole](https://pi-hole.net/). Once a week, a build downloads the public feeds listed under [Sources](#sources), merges them, removes duplicate domains and the hosts in [`whitelist.txt`](whitelist.txt), and publishes the result in this repository. You add one URL to Pi-hole, and Pi-hole fetches each new build when it updates gravity.
 
-![Total Domains](https://img.shields.io/badge/domains-1.4M%2B-blue?style=flat-square)
-![Updated Weekly](https://img.shields.io/badge/updated-weekly-green?style=flat-square)
-![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
+If a site you use is blocked, [report a false positive](#report-a-false-positive-or-request-a-block).
 
-**Pre-optimized, deduplicated blocklists for [Pi-hole](https://pi-hole.net/)**
+## Choose a list
 
-</div>
+Most setups need one list. `all_domains.txt` blocks the most, so it is also the most likely to block a site you use. `comprehensive.txt` is smaller and merges two general-purpose lists, HaGeZi Pro and OISD Big.
 
-> [!NOTE]
-> **New — `nsfw_abp.txt`, a subdomain-blocking NSFW list.** An ABP-format version of `nsfw.txt` that blocks adult domains **and all their subdomains** (e.g. `cdn.example.com` as well as `example.com`) for more complete filtering. Requires Pi-hole Core ≥ 5.16 / FTL ≥ 5.22. See [Available Lists](#available-lists).
+<!-- graphic:lists:start -->
+<p align="center">
+  <picture>
+    <source media="(max-width: 767px)" srcset=".github/readme/lists-narrow.572f1b81.svg">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/lists-dark.7c3d0641.svg">
+    <img src=".github/readme/lists-light.babba8ca.svg" alt="How the lists relate. all_domains.txt: These five lists combined, with each domain listed once. It holds advertising.txt (advertising networks and ad servers), tracking.txt (analytics, telemetry and device trackers), malicious.txt (malware, phishing and scam hosts), suspicious.txt (cryptojacking and other suspect hosts), comprehensive.txt (general-purpose lists that span all four categories). Adult content: Opt-in and never part of all_domains.txt. Add one of the two, not both. The two are nsfw.txt (blocks each listed host) or nsfw_abp.txt (blocks each listed domain and all of its subdomains).">
+  </picture>
+</p>
+<!-- graphic:lists:end -->
 
-> **Looking for more features?** Check out [Zach's Lists](https://lists.zachlagden.uk) — a full-featured blocklist platform with custom source selection, smart whitelisting, and multiple output formats.
+Each name in the table links to the URL that Pi-hole needs.
 
----
-
-## Available Lists
-
-| List | Description | Domains |
-|------|-------------|--------:|
-| **[all_domains.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/all_domains.txt)** | Everything combined (except NSFW) | 1,431,797 |
-| **[advertising.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/advertising.txt)** | Ad networks & services | 275,029 |
-| **[tracking.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/tracking.txt)** | Analytics & telemetry | 19,024 |
-| **[malicious.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/malicious.txt)** | Malware, phishing, scams | 990,335 |
-| **[suspicious.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/suspicious.txt)** | Potentially unwanted | 66,332 |
-| **[comprehensive.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/comprehensive.txt)** | Curated multi-category | 354,858 |
-| **[nsfw.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/nsfw.txt)** | Adult content (separate) | 514,915 |
-| **[nsfw_abp.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/nsfw_abp.txt)** | Adult content — ABP format, blocks subdomains too | 483,036 |
-
-> **Note:** `nsfw.txt` is **not** included in `all_domains.txt` because it blocks legitimate adult sites. Add it separately if you want NSFW blocking. `nsfw_abp.txt` covers the same domains in ABP form (`||domain^`), so subdomains are blocked too. It leaves out subdomains that one of its rules already blocks, so it has fewer lines than `nsfw.txt`. Use it instead of `nsfw.txt`, not alongside it, for more thorough filtering (needs Pi-hole Core ≥ 5.16).
+| List | What it blocks | Domains |
+|------|----------------|--------:|
+| **[all_domains.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/all_domains.txt)** | Every list below except the two NSFW lists | 1,431,797 |
+| **[comprehensive.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/comprehensive.txt)** | HaGeZi Pro and OISD Big, merged | 354,858 |
+| **[advertising.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/advertising.txt)** | Ad networks and ad servers | 275,029 |
+| **[tracking.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/tracking.txt)** | Analytics, telemetry and device trackers | 19,024 |
+| **[malicious.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/malicious.txt)** | Malware, phishing and scam hosts | 990,335 |
+| **[suspicious.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/suspicious.txt)** | Cryptojacking and other suspect hosts | 66,332 |
+| **[nsfw.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/nsfw.txt)** | Adult sites, one entry per host | 514,915 |
+| **[nsfw_abp.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/nsfw_abp.txt)** | Adult sites as wildcard rules that also block subdomains | 483,036 |
 
 **Last updated**: December 20, 2026
 
-## Quick Start
+- `all_domains.txt` already contains the four category lists and `comprehensive.txt`. Add the category lists on their own only when you want some categories and not others.
+- The lists overlap, so their counts add up to more than `all_domains.txt`, which lists each domain once.
+- `nsfw.txt` and `nsfw_abp.txt` block adult sites and are never part of `all_domains.txt`. Add one of them, not both. `nsfw_abp.txt` also blocks every subdomain of the domains it lists, and it is shorter because one wildcard rule covers a domain and all of its subdomains.
 
-1. In the Pi-hole admin interface, open **Lists** (Pi-hole v6) or **Group Management → Adlists** (Pi-hole v5)
-2. Add the URL of each list you want from the table above
-3. Run `pihole -g`, or use **Tools → Update Gravity**, to load them
+To build a list from sources you pick yourself, use [Zach's Lists](https://lists.zachlagden.uk).
 
-> The lists may include ABP-style entries (`||domain^`) that block a domain and all its subdomains. These require Pi-hole Core ≥ 5.16 / FTL ≥ 5.22 (released 2023; standard on current installs). Note that `pihole -q` won't enumerate the individual subdomains covered by an ABP entry.
+## Add a list to Pi-hole
 
-## Report a Domain
+1. Copy the URL of the list you chose from the table above. For `all_domains.txt` it is:
 
-Found a domain that should be blocked or a false positive? Open an issue using one of the templates:
+   ```
+   https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/all_domains.txt
+   ```
 
-- **[Block Domain](../../issues/new?template=block-domain.yml)** — request a malicious, ad, tracking, suspicious or adult domain to be blocked
-- **[False Positive](../../issues/new?template=false-positive.yml)** — report a legitimate domain that's being incorrectly blocked
-- **[Bug Report](../../issues/new?template=bug_report.yml)** — report a problem with the lists or automation
+2. In the Pi-hole admin interface, open **Lists** (Pi-hole v6) or **Group Management**, then **Adlists** (Pi-hole v5), and add the URL.
+3. Run `pihole -g`, or open **Tools**, then **Update Gravity**, to load the list.
 
-A bot posts an evidence report on each block and false-positive issue, and the maintainer makes every decision. An accepted change takes effect at the next weekly update.
+Pi-hole updates gravity by itself once a week, so it picks up each new build without further steps.
 
-## FAQ
+The lists contain a small number of Adblock-style entries such as `||example.com^`, which block a domain and all of its subdomains. `nsfw_abp.txt` contains only entries of that kind. Pi-hole reads them from Core 5.16 and FTL 5.22, both released in March 2023.
 
-<details>
-<summary><b>What's the difference between this and Zach's Lists?</b></summary>
+## How it works
 
-This repository provides static, pre-built blocklists updated weekly. [Zach's Lists](https://lists.zachlagden.uk) offers additional features:
-- Custom source selection — pick which blocklists to include
-- Smart whitelisting — regex, wildcards, subdomain patterns
-- Multiple formats — hosts, plain, and Adblock syntax
-- Real-time build progress
+<!-- graphic:pipeline:start -->
+<p align="center">
+  <picture>
+    <source media="(max-width: 767px)" srcset=".github/readme/pipeline-narrow.7555bbdf.svg">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/pipeline-dark.7042a4f3.svg">
+    <img src=".github/readme/pipeline-light.86ec756a.svg" alt="How the lists are built. Sources. Public feeds: Blocklists that other projects publish, named in blocklists.conf. Own entries: Hosts this project blocks itself, kept in custom/. Weekly build, Sundays, 00:00 UTC: 1. Download every feed. 2. Keep each domain once. 3. Remove whitelisted hosts. 4. Hold a build that looks broken. Then Published lists: Committed to lists/. Then Your Pi-hole: Downloads the lists at its next gravity update.">
+  </picture>
+</p>
+<!-- graphic:pipeline:end -->
 
-Both use the same underlying sources and are maintained by the same person.
-</details>
+The build runs on GitHub Actions every Sunday and is scheduled for 00:00 UTC. GitHub often starts scheduled runs several hours late.
 
-<details>
-<summary><b>How often are these lists updated?</b></summary>
+1. The build downloads every feed in [`blocklists.conf`](blocklists.conf). These are the public lists under [Sources](#sources) and this project's own entries in [`custom/`](custom).
+2. The [Pi-hole Blocklist Optimizer](https://github.com/zachlagden/Pi-hole-Blocklist-Optimizer) drops invalid entries, keeps each domain once and sorts the domains into the category lists. The build uses a pinned optimizer release and verifies its SHA-256 checksum first.
+3. The optimizer removes every host that [`whitelist.txt`](whitelist.txt) allows.
+4. A check compares each feed and the finished lists with the previous build. If `all_domains.txt` shrank by more than 10% and a feed failed to download, came back empty or lost more than half its entries, the build is held and the previous lists stay published.
+5. Otherwise the build commits the new lists to [`lists/`](lists) and updates the counts and the date in this README.
 
-Every Sunday, by a GitHub Actions build scheduled for 00:00 UTC. GitHub often starts scheduled builds a few hours late. Community-reported domains are included once their PR is merged before the next run.
-</details>
+## Report a false positive or request a block
 
-<details>
-<summary><b>Which list should I use?</b></summary>
+Open an issue with one of these forms:
 
-- **comprehensive.txt** — Good balance for most users
-- **all_domains.txt** — Maximum blocking (may cause false positives)
-- Individual category lists — If you want granular control
-</details>
+- [False Positive Report](https://github.com/zachlagden/Pi-hole-Optimized-Blocklists/issues/new?template=false-positive.yml) for a legitimate domain that a list blocks.
+- [Block Domain](https://github.com/zachlagden/Pi-hole-Optimized-Blocklists/issues/new?template=block-domain.yml) for a malicious, advertising, tracking, suspicious or adult domain that the lists miss.
+- [Bug Report](https://github.com/zachlagden/Pi-hole-Optimized-Blocklists/issues/new?template=bug_report.yml) for a problem with the lists or the automation.
+- [Feature Request](https://github.com/zachlagden/Pi-hole-Optimized-Blocklists/issues/new?template=feature_request.yml) for an idea or an improvement.
 
-<details>
-<summary><b>How do community-reported domains work?</b></summary>
+A bot collects evidence on each false-positive report and block request and posts it on the issue. The maintainer makes every decision. An accepted false positive goes into `whitelist.txt`, and an accepted block goes into `custom/<category>.txt`, which the build reads as one more feed. The change reaches the published lists at the next weekly build, and your Pi-hole at its next gravity update.
 
-Domains reported via issues are added to `custom/<category>.txt` files in the repo. These are referenced as sources in `blocklists.conf` via raw GitHub URLs, so the optimizer picks them up on the next weekly run just like any other upstream source.
-</details>
+While you wait for a false positive to be fixed, you can allow the domain on your own Pi-hole from the **Domains** page of the admin interface.
 
 ## Sources
 
-The lists are built from these sources, configured in [`blocklists.conf`](blocklists.conf). Each list keeps its own licence.
+The build reads 42 feeds from [`blocklists.conf`](blocklists.conf): 37 from the projects below and five that this project keeps in [`custom/`](custom). Every feed outside the NSFW lists also goes into `all_domains.txt`. Each source keeps its own licence.
 
-| Source | Lists used | Category | Licence |
-|--------|------------|----------|---------|
-| [HaGeZi DNS Blocklists](https://github.com/hagezi/dns-blocklists) | Pro | comprehensive | [GPL-3.0](https://github.com/hagezi/dns-blocklists/blob/main/LICENSE) |
-| | Threat Intelligence Feeds, Fake, DynDNS | malicious | |
-| | Pop-Up Ads | advertising | |
-| | Native trackers: Amazon, Apple, Huawei, LG webOS, OPPO/Realme, Roku, Samsung, TikTok (extended), Vivo, Windows/Office, Xiaomi | tracking | |
-| [OISD](https://oisd.nl) | Big | comprehensive | [GPL-3.0](https://github.com/sjhgvr/oisd/blob/main/LICENSE) |
-| | NSFW | nsfw | |
-| [AdAway](https://adaway.org) | Hosts | advertising | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
-| [Peter Lowe's list](https://pgl.yoyo.org/adservers/) | Ad servers | advertising | [Own licence, no commercial use](https://pgl.yoyo.org/license/) |
-| [anudeepND](https://github.com/anudeepND/blacklist) | Ad servers | advertising | [MIT](https://github.com/anudeepND/blacklist/blob/master/LICENSE) |
-| [AdGuard DNS filter](https://github.com/AdguardTeam/AdGuardSDNSFilter) | DNS filter | advertising | [GPL-3.0](https://github.com/AdguardTeam/AdGuardSDNSFilter/blob/master/LICENSE) |
-| [AdGuard CNAME trackers](https://github.com/AdguardTeam/cname-trackers) | CNAME-disguised ads | advertising | [MIT](https://github.com/AdguardTeam/cname-trackers/blob/master/LICENSE) |
-| [Frogeye](https://hostfiles.frogeye.fr) | Multi-party trackers | tracking | [MIT](https://git.frogeye.fr/geoffrey/eulaurarien/src/branch/master/LICENSE) |
-| [Perflyst](https://github.com/Perflyst/PiHoleBlocklist) | Smart TV, Android tracking | tracking | [MIT](https://github.com/Perflyst/PiHoleBlocklist/blob/master/LICENSE) |
-| [Phishing Army](https://phishing.army) | Extended | malicious | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) |
-| [Stalkerware indicators](https://github.com/AssoEchap/stalkerware-indicators) | Hosts | malicious | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| [DandelionSprout](https://github.com/DandelionSprout/adfilt) | Anti-Malware List | malicious | [Dandelicence](https://github.com/DandelionSprout/adfilt/blob/master/LICENSE.md) |
-| [malware-filter](https://gitlab.com/malware-filter/phishing-filter) | Phishing filter | malicious | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
-| [malware-filter](https://gitlab.com/malware-filter/urlhaus-filter) | URLhaus filter, online hosts | malicious | [MIT](https://github.com/curbengh/urlhaus-filter/blob/main/LICENSE) |
-| [Spam404](https://github.com/Spam404/lists) | Main blacklist | malicious | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
-| [ShadowWhisperer](https://github.com/ShadowWhisperer/BlockLists) | Scam, Malware | malicious | [Unlicense](https://github.com/ShadowWhisperer/BlockLists/blob/master/LICENSE) |
-| [UT1 blacklists](https://dsi.ut-capitole.fr/blacklists/) (via [Firebog](https://firebog.net)) | Cryptojacking | suspicious | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
-| [KADhosts](https://github.com/PolishFiltersTeam/KADhosts) | KADhosts | suspicious | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
-| [StevenBlack hosts](https://github.com/StevenBlack/hosts) | Porn only | nsfw | [MIT](https://github.com/StevenBlack/hosts/blob/master/license.txt) |
-| Community reports ([`custom/`](custom)) | One list per category | all except comprehensive | [MIT](LICENCE) |
+| List | Source | Feeds used | Licence |
+|------|--------|------------|---------|
+| `advertising.txt` | [AdAway](https://adaway.org) | Hosts | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| `advertising.txt` | [Peter Lowe's list](https://pgl.yoyo.org/adservers/) | Ad servers | [Own licence, no commercial use](https://pgl.yoyo.org/license/) |
+| `advertising.txt` | [anudeepND](https://github.com/anudeepND/blacklist) | Ad servers | [MIT](https://github.com/anudeepND/blacklist/blob/master/LICENSE) |
+| `advertising.txt` | [HaGeZi DNS Blocklists](https://github.com/hagezi/dns-blocklists) | Pop-Up Ads | [GPL-3.0](https://github.com/hagezi/dns-blocklists/blob/main/LICENSE) |
+| `advertising.txt` | [AdGuard DNS filter](https://github.com/AdguardTeam/AdGuardSDNSFilter) | DNS filter | [GPL-3.0](https://github.com/AdguardTeam/AdGuardSDNSFilter/blob/master/LICENSE) |
+| `advertising.txt` | [AdGuard CNAME trackers](https://github.com/AdguardTeam/cname-trackers) | CNAME-disguised ads | [MIT](https://github.com/AdguardTeam/cname-trackers/blob/master/LICENSE) |
+| `tracking.txt` | [HaGeZi DNS Blocklists](https://github.com/hagezi/dns-blocklists) | Native trackers: Amazon, Apple, Huawei, LG webOS, OPPO/Realme, Roku, Samsung, TikTok (extended), Vivo, Windows/Office, Xiaomi | [GPL-3.0](https://github.com/hagezi/dns-blocklists/blob/main/LICENSE) |
+| `tracking.txt` | [Frogeye](https://hostfiles.frogeye.fr) | Multi-party trackers | [MIT](https://git.frogeye.fr/geoffrey/eulaurarien/src/branch/master/LICENSE) |
+| `tracking.txt` | [Perflyst](https://github.com/Perflyst/PiHoleBlocklist) | Smart TV, Android tracking | [MIT](https://github.com/Perflyst/PiHoleBlocklist/blob/master/LICENSE) |
+| `malicious.txt` | [HaGeZi DNS Blocklists](https://github.com/hagezi/dns-blocklists) | Threat Intelligence Feeds, Fake, DynDNS | [GPL-3.0](https://github.com/hagezi/dns-blocklists/blob/main/LICENSE) |
+| `malicious.txt` | [Phishing Army](https://phishing.army) | Extended | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) |
+| `malicious.txt` | [Stalkerware indicators](https://github.com/AssoEchap/stalkerware-indicators) | Hosts | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `malicious.txt` | [DandelionSprout](https://github.com/DandelionSprout/adfilt) | Anti-Malware List | [Dandelicence](https://github.com/DandelionSprout/adfilt/blob/master/LICENSE.md) |
+| `malicious.txt` | [malware-filter](https://gitlab.com/malware-filter/phishing-filter) | Phishing filter | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| `malicious.txt` | [malware-filter](https://gitlab.com/malware-filter/urlhaus-filter) | URLhaus filter, online hosts | [MIT](https://github.com/curbengh/urlhaus-filter/blob/main/LICENSE) |
+| `malicious.txt` | [Spam404](https://github.com/Spam404/lists) | Main blacklist | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| `malicious.txt` | [ShadowWhisperer](https://github.com/ShadowWhisperer/BlockLists) | Scam, Malware | [Unlicense](https://github.com/ShadowWhisperer/BlockLists/blob/master/LICENSE) |
+| `suspicious.txt` | [UT1 blacklists](https://dsi.ut-capitole.fr/blacklists/) (via [Firebog](https://firebog.net)) | Cryptojacking | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| `suspicious.txt` | [KADhosts](https://github.com/PolishFiltersTeam/KADhosts) | KADhosts | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| `comprehensive.txt` | [HaGeZi DNS Blocklists](https://github.com/hagezi/dns-blocklists) | Pro | [GPL-3.0](https://github.com/hagezi/dns-blocklists/blob/main/LICENSE) |
+| `comprehensive.txt` | [OISD](https://oisd.nl) | Big | [GPL-3.0](https://github.com/sjhgvr/oisd/blob/main/LICENSE) |
+| `nsfw.txt`, `nsfw_abp.txt` | [OISD](https://oisd.nl) | NSFW | [GPL-3.0](https://github.com/sjhgvr/oisd/blob/main/LICENSE) |
+| `nsfw.txt`, `nsfw_abp.txt` | [StevenBlack hosts](https://github.com/StevenBlack/hosts) | Porn only | [MIT](https://github.com/StevenBlack/hosts/blob/master/license.txt) |
+| Every list except `comprehensive.txt` | This project's own entries in [`custom/`](custom) | One file for each category | [MIT](LICENCE) |
+
+## Related projects
+
+- [Pi-hole Blocklist Optimizer](https://github.com/zachlagden/Pi-hole-Blocklist-Optimizer) is the Rust command-line tool that the weekly build runs. Use it to build lists from your own sources on your own machine.
+- [Zach's Lists](https://lists.zachlagden.uk) is a website that builds a list from the sources and the whitelist you choose, and serves it in hosts, plain or Adblock format. Its code is in [zachlagden/Zachs-Lists](https://github.com/zachlagden/Zachs-Lists). This repository publishes one fixed set of lists.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for details on how to report domains, submit PRs, and use the automated workflows.
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to report domains, open a pull request and run the tests. A pull request cannot change a file under `lists/`, because the weekly build overwrites those files.
 
 ## Sponsors
 
 Thanks to everyone who supports this project.
 
-**One-Time**
+One-time sponsors: [@rnsimmons](https://github.com/rnsimmons)
 
-[![@rnsimmons](https://img.shields.io/badge/@rnsimmons-EA4AAA?style=flat&logo=github-sponsors&logoColor=white)](https://github.com/rnsimmons)
-
-## Star History
+## Star history
 
 <a href="https://github.com/zachlagden/Pi-hole-Optimized-Blocklists/stargazers">
  <picture>
    <source media="(prefers-color-scheme: dark)" srcset="https://repo-star-history.zachlagden.uk/svg?repos=zachlagden/pi-hole-optimized-blocklists&type=Date&theme=dark&legend=top-left&format=png&cb=2" />
    <source media="(prefers-color-scheme: light)" srcset="https://repo-star-history.zachlagden.uk/svg?repos=zachlagden/pi-hole-optimized-blocklists&type=Date&legend=top-left&format=png&cb=2" />
-   <img alt="Star History Chart for zachlagden/Pi-hole-Optimized-Blocklists" src="https://repo-star-history.zachlagden.uk/svg?repos=zachlagden/pi-hole-optimized-blocklists&type=Date&legend=top-left&format=png&cb=2" />
+   <img alt="Star history chart for zachlagden/Pi-hole-Optimized-Blocklists" src="https://repo-star-history.zachlagden.uk/svg?repos=zachlagden/pi-hole-optimized-blocklists&type=Date&legend=top-left&format=png&cb=2" />
  </picture>
 </a>
 
-<sub>Live chart, self-hosted (star-history.com's open-source backend) after GitHub <a href="https://www.star-history.com/blog/github-stargazer-api-restriction">restricted the stargazers API</a> in mid-2026.</sub>
+<sub>The chart is live and self-hosted. It uses star-history.com's open-source backend, because GitHub <a href="https://www.star-history.com/blog/github-stargazer-api-restriction">restricted the stargazers API</a> in mid-2026.</sub>
 
-## License
+## Licence
 
-MIT License — see [LICENCE](LICENCE) for details.
+MIT. See [LICENCE](LICENCE). The upstream feeds keep their own licences, which the [Sources](#sources) table lists.
