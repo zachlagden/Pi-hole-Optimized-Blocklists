@@ -90,9 +90,9 @@ def source_rows(evidence: Evidence) -> list[str]:
         for entry in result.entries:
             form = f"`||{entry.domain}^` (with subdomains)" if entry.subdomains else f"`{entry.domain}`"
             hop = next((hop for hop in evidence.cname_hops if result.entry_blocks(entry, hop)), None)
-            narrowed = "the whitelist keeps it from covering subdomains, so it blocks" if entry.domain in result.overridden else "blocks"
+            alone = "covers no subdomain, because of the whitelist" if entry.domain in result.overridden else "blocks that host only"
             effect = "blocks it" if result.blocks(evidence.domain) else (
-                f"blocks CNAME target `{hop}`, so Pi-hole blocks it" if hop else f"{narrowed} that host only"
+                f"blocks CNAME target `{hop}`, so Pi-hole blocks it" if hop else alone
             )
             rows.append(f"| {result.source.name} | {result.source.category} | {form} | {effect} |")
     return rows
