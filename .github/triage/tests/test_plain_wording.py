@@ -51,6 +51,7 @@ REQUEST_ERRORS = [
     "reference is a pull request, not an issue", "referenced issue unavailable (HTTPStatusError)",
     "collection budget exhausted; not inspected", "issue inspection limit reached", "unreadable answer", "HTTP 503",
     "DNS status 2", "CNAME loop", "resolves to a non-public address", "not a valid hostname", "not checked",
+    "download exceeds byte limit", "download exceeds time limit",
     "an error this table has never seen",
 ]
 CHECK_FAILURES = [
