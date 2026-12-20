@@ -105,3 +105,9 @@ The prompt changed in three places. "three checks" became "four checks". The sen
 - Only the id added to the `basis.endpoint` sentence. #147 held, and #272 came out as block in three runs of eight, because the paragraph on malicious requests still told the model that nothing short of a captured page or a scanner result is enough.
 
 With the wording that shipped, eight repeats each of #272, #147, #52, #112, #35 and #179 gave the maintainer's answer every time (#147 accepts "needs info"). Repeat those six before changing either paragraph.
+
+## After the plain wording
+
+The report's wording changed, and some of that text is also what the model reads: the signals, the archive history sentence and the sentence about an example page that could not be read. The observation facts the model reads did not change, because the plain sentences are a separate public text. `results/plain-wording.json` holds one review run. `main` before the change and two runs with it gave the same answer on every one of the 28 cases: published 19 exact, 7 acceptable and 2 wrong, and the model's own 21, 6 and 1.
+
+A snapshot is a pickle of the evidence, so it lacks any field added to the evidence classes after it was taken. The loader fills such a field from its default, which keeps old snapshots usable when a field is added.

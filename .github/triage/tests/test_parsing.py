@@ -111,7 +111,7 @@ def test_provider_title_substring_does_not_meet_the_bar() -> None:
     evidence.quoted_fetches = [Fetch("desktop", chain=["https://example.com/page"], status=403, title="Suspected Phishing")]
     met, reason = evidence_bar(evidence)
     assert not met and "not authenticated provider warnings" in reason
-    flag = next(signal for signal in collect(evidence, date(2031, 4, 11)) if "matched substring" in signal.text)
+    flag = next(signal for signal in collect(evidence, date(2031, 4, 11)) if "reads like a hosting provider's phishing warning" in signal.text)
     assert flag.lean == NOTE and "HTTP 403" in flag.text and "'Suspected Phishing'" in flag.text
 
 

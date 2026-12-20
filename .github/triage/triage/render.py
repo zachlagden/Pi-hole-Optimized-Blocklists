@@ -5,6 +5,7 @@ from triage.ai_review import MODEL_NAME, UNAVAILABLE_NOTICE, Review, for_publica
 from triage.evidence import Evidence
 from triage.github_api import MARKER
 from triage.issue_form import domain_source_text
+from triage.plain import check_failure, request_problem
 from triage.publication_safety import trim_sentences
 from triage.report_sections import (
     live_lines,
@@ -27,6 +28,9 @@ FOOTER = (
 MATERIALS_NOTE = (
     "Links from the issue and its comments. What they say is not verified, and a related issue or source is not "
     "evidence for blocking by association."
+)
+NO_BLOCK_SUPPORT = (
+    "none. No scanner or threat feed supports a block. A screenshot of a phishing page would still be enough."
 )
 SUGGESTION_TEXT = {
     "already_handled": "no change needed, the lists already do what this issue asks",
@@ -97,7 +101,8 @@ def _verdict_lines(evidence: Evidence, found: verdict.Verdict, bar: tuple[bool, 
     lines += ["**Signals that decide it**", ""]
     lines += _bullets([signal_text(signal) for signal in found.deciding] or ["No strong signals either way"])
     if bar is not None:
-        lines += [f"**Automated block corroboration:** {'met' if bar[0] else 'not met'}. {safe(bar[1], 600)}", ""]
+        support = f"yes. {safe(bar[1][:1].upper() + bar[1][1:], 600)}." if bar[0] else NO_BLOCK_SUPPORT
+        lines += [f"**Scanner and feed support for a block:** {support}", ""]
     return lines
 
 
@@ -113,13 +118,13 @@ def _evidence_details(evidence: Evidence, found: verdict.Verdict) -> list[str]:
     else:
         body += [f"None of the {len(evidence.sources)} upstream sources list it or a parent domain.", ""]
     if evidence.failed_sources:
-        failed = ", ".join(f"{r.source.name} ({safe(r.error or '', 40)})" for r in evidence.failed_sources)
+        failed = ", ".join(f"{r.source.name} ({request_problem(r.error or '')})" for r in evidence.failed_sources)
         body += [f"Could not check: {failed}", ""]
     body += _section("Reputation", virustotal_lines(evidence) + registration_lines(evidence))
     stated = [signal_text(signal) for signal in found.deciding + found.others]
     body += _section("Live site", [line for line in live_lines(evidence) if not any(line in text for text in stated)])
     if evidence.failures:
-        body += _section("Checks that failed", [safe(failure, 200) for failure in evidence.failures])
+        body += _section("Checks that failed", list(dict.fromkeys(safe(check_failure(failure), 300) for failure in evidence.failures)))
     count = len(evidence.failures) + len(evidence.failed_sources)
     failed_note = f" ({count} {'check' if count == 1 else 'checks'} failed)" if count else ""
     return _details(f"Evidence: this repository, upstream sources, reputation and live site{failed_note}", body)

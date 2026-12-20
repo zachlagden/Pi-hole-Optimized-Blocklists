@@ -33,7 +33,8 @@ ERROR_DETAIL_LIMIT = 300
 UNAVAILABLE_NOTICE = "The AI review was unavailable for this run. The evidence in this report is unaffected."
 LISTING_STATUS = "listing.status"
 LISTING_REASON = "The listing status at the top of this report."
-NO_REASON = "No referenced observation facts were selected for publication."
+NO_REASON = "The AI named no facts that the bot could print here."
+IMPACT_NOTE = "This is the AI's estimate of how much the outcome matters, not a measured fact."
 MENTION_RE = re.compile(r"@(?=[A-Za-z0-9-])")
 RECOMMENDATIONS = {"block", "allow", "decline", "already_handled", "needs_info"}
 CONFIDENCES = {"low", "medium", "high"}
@@ -615,8 +616,8 @@ def for_publication(review: Review) -> Review:
     cited = [identifier for identifier in review.reason_observation_ids if identifier in known]
     reasons = [fact for identifier in cited if identifier != LISTING_STATUS if (fact := known[identifier].public_fact())]
     reasons += [
-        f"AI visual assessment (advisory) of {public_text(known[finding['observation_id']].source, 160)}: "
-        f"{VISUAL_FINDINGS[finding['finding']]}."
+        f"The AI's reading of the {public_text(known[finding['observation_id']].source, 160)}: "
+        f"{VISUAL_FINDINGS[finding['finding']]}. This is advisory, an opinion and not a measurement."
         for finding in valid_visual
     ]
     site_ids = [
@@ -661,7 +662,7 @@ def for_publication(review: Review) -> Review:
         site=site,
         site_observation_ids=site_ids,
         impact=review.impact if review.impact in IMPACT_LABELS else "",
-        impact_reason="Advisory impact estimate; not an independently verified fact.",
+        impact_reason=IMPACT_NOTE,
         basis=public_text(carrying.public) if carrying else "",
         suggested_entry=entry if supported and recommendation in {"block", "allow"} else "",
         questions=fixed_questions(review.question_topics, recommendation == "needs_info" or bool(review.questions)),

@@ -5,10 +5,9 @@ from triage.domains import is_valid_domain
 
 SENTENCE_END_RE = re.compile(r"[.!?](?=\s|$)")
 SAFE_QUESTION = (
-    "Please share only minimal, redacted evidence from what you have already observed, "
-    "such as a cropped screenshot or a short description of what broke. "
-    "Remove all personal and confidential information; do not make a purchase or enter "
-    "sensitive information to gather evidence."
+    "What have you already seen that shows this? A cropped screenshot or a short description is enough. "
+    "Remove anything personal or confidential first. Please do not buy anything or type in real details "
+    "to get more evidence."
 )
 
 
@@ -52,9 +51,9 @@ SCOPE_KEYS = {
     "subdomains": "subdomains", "its subdomains only": "subdomains", "their subdomains only": "subdomains",
 }
 SCOPE_TEXT = {
-    "domain": "the specified domains and all their subdomains",
-    "exact": "the specified exact hosts only",
-    "subdomains": "subdomains of the specified domains only, not the bare domains",
+    "domain": "each domain named here and all its subdomains",
+    "exact": "only the exact hosts named here",
+    "subdomains": "only the subdomains of each domain named here, not the domain itself",
 }
 
 
@@ -80,20 +79,20 @@ def deterministic_reporter_reply(context: dict[str, Any], audience: str = "unkno
         return ""
     listed = ", ".join(f"`{domain}`" for domain in domains)
     verb = "was" if len(domains) == 1 else "were"
-    change = f"{listed} {verb} added to this project's allowlist in {pr}, covering {SCOPE_TEXT[scope]}."
+    change = f"{listed} {verb} added to this project's allowlist in {pr}. The entry covers {SCOPE_TEXT[scope]}."
     feeds = context.get("upstream_feeds_that_blocked_it", [])
     feed_sentence = ""
     if isinstance(feeds, list) and feeds and all(
         isinstance(feed, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_. -]{0,79}", feed) for feed in feeds
     ):
-        feed_sentence = "Recorded upstream feeds listing the reported domain: " + ", ".join(feeds) + ". "
+        feed_sentence = "These upstream feeds listed the reported domain: " + ", ".join(feeds) + ". "
     audience_sentence = {
-        "owner": "The allowlist change applies to people accessing the covered hosts through these lists after the rebuild.",
-        "visitor": "If you run a Pi-hole yourself, you can apply the same scoped allowlist entry there in the meantime.",
-    }.get(audience, "The change applies only to the scope stated above.")
+        "owner": "After that build, people who use these lists can reach the site again.",
+        "visitor": "If you run a Pi-hole yourself, you can allow the same domain there in the meantime.",
+    }.get(audience, "Nothing else in the lists changed.")
     message = f"Thanks for the report. {change} {feed_sentence}{timing} {audience_sentence}"
     if len(message) > limit:
-        change = f"The requested entries were added to this project's allowlist in {pr}, covering {SCOPE_TEXT[scope]}."
+        change = f"The requested entries were added to this project's allowlist in {pr}. They cover {SCOPE_TEXT[scope]}."
         message = f"Thanks for the report. {change} {timing} {audience_sentence}"
     return message if len(message) <= limit else ""
 

@@ -152,7 +152,7 @@ def test_schema_shape_does_not_replace_post_validation(monkeypatch: pytest.Monke
     FakeApi(monkeypatch, replying(reply))
     review = ai_review.review(evidence(), FAKE_KEY, today=date(2031, 4, 11))
     assert review.recommendation == "needs_info" and review.confidence == "low" and review.suggested_entry == ""
-    assert review.reasons == ["No referenced observation facts were selected for publication."]
+    assert review.reasons == ["The AI named no facts that the bot could print here."]
 
 
 def test_classification_uses_the_low_effort_schema(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -179,7 +179,7 @@ def reply_context() -> dict[str, Any]:
 def test_reporter_audience_uses_the_low_effort_schema(monkeypatch: pytest.MonkeyPatch) -> None:
     api = FakeApi(monkeypatch, replying({"audience": "owner"}))
     reply = ai_review.reporter_reply(reply_context(), FAKE_KEY)
-    assert "people accessing the covered hosts" in reply
+    assert "people who use these lists can reach the site again" in reply
     assert_request_shape(api, ai_review.REPORTER_PROMPT, "low", ai_review.AUDIENCE_SCHEMA, 4000)
     assert api.timeouts == [ai_review.REPLY_TIMEOUT_SECONDS]
 
@@ -224,7 +224,7 @@ def test_refusal_and_cut_off_reach_every_caller(monkeypatch: pytest.MonkeyPatch)
         ai_review.is_useful({}, [], FAKE_KEY)
     FakeApi(monkeypatch, replying(None, stop_reason="max_tokens"))
     failures: list[str] = []
-    assert "scope stated above" in ai_review.reporter_reply(reply_context(), FAKE_KEY, failures)
+    assert "Nothing else in the lists changed." in ai_review.reporter_reply(reply_context(), FAKE_KEY, failures)
     assert failures == ["max_tokens: the reply was cut off at the 4000 token limit"]
     monkeypatch.setattr(fp_review, "evidence", lambda block, vt_key: {"domain": block.domain})
     with pytest.raises(ai_review.AIUnavailable, match="max_tokens"):

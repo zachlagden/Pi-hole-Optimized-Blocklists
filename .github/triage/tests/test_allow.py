@@ -147,7 +147,7 @@ def test_reporter_reply_uses_only_audience_and_verified_facts(monkeypatch: pytes
     context = allow_reply.reply_context(["shop.example"], ["shop.example"], "domain", 133, TIMING, from_issue(issue()), state())
     comment = allow_reply.reporter_comment("alex", "", context, "key")
     assert "`shop.example` was added" in comment and TIMING in comment
-    assert "people accessing the covered hosts" in comment
+    assert "people who use these lists can reach the site again" in comment
     assert "@Sam" not in comment and "payment details" not in comment and "it is fixed" not in comment
     assert "<untrusted" in seen[0] and "Checkout fails" in seen[0].split("<untrusted")[1]
 
@@ -231,7 +231,7 @@ def test_allow_posts_two_comments_then_closes(monkeypatch: pytest.MonkeyPatch, r
     assert comments[0].startswith("@sam Allowed in #133 (`/^shop\\.example$/`, this exact host only). " + TIMING)
     assert "<!-- triage-change:" in comments[0]
     assert comments[1].startswith("@alex Thanks for the report. `shop.example` was added")
-    assert "specified exact hosts only" in comments[1] and TIMING in comments[1]
+    assert "only the exact hosts named here" in comments[1] and TIMING in comments[1]
     assert "It is allowed now" not in comments[1]
     assert ("remove_label", 7, "needs info") in ops.calls
     order = [call[0] for call in ops.calls if call[0] in ("comment", "close_issue", "react")]
@@ -307,7 +307,7 @@ def test_post_merge_failure_keeps_pr_and_precise_stage(failure: str, repo: Path)
     assert outcome.failed_stages
     if failure == "dispatch":
         assert outcome.failed_stages == ["rebuild dispatch (RuntimeError)"]
-        assert not any("rebuild was queued" in str(call) for call in ops.calls if call[0] == "comment")
+        assert not any("build was started" in str(call) for call in ops.calls if call[0] == "comment")
     assert "private evidence" not in str(outcome)
     for call in ops.calls:
         if call[0] == "comment":
@@ -320,7 +320,7 @@ def test_now_queues_but_never_claims_publication(repo: Path) -> None:
     outcome = command_runner.handle(FakeGitHub(), ops, issue(), commands.Command("allow", domains=["shop.example"], now=True), 99, repo, None)
     assert outcome.status == "pending_publication"
     comments = [call[2] for call in ops.calls if call[0] == "comment"]
-    assert any("A rebuild was queued" in text for text in comments)
+    assert any("A build was started. The published lists change when it succeeds." in text for text in comments)
     assert all("published lists now include" not in text.lower() for text in comments)
 
 

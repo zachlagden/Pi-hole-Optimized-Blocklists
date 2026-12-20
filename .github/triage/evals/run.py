@@ -1,7 +1,6 @@
 import csv
 import json
 import os
-import pickle
 import threading
 from collections import Counter
 from collections.abc import Callable
@@ -10,7 +9,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
-from evals.snapshot import HERE, REPO, SNAPSHOTS, all_issue_numbers, issue_as_filed
+from evals.snapshot import HERE, REPO, all_issue_numbers, issue_as_filed, load_snapshot
 from triage import ai_review, domain_extraction, fp_review, titles
 from triage.issue_form import from_issue
 from triage.labels import IMPACT_LABELS, TYPE_LABELS
@@ -110,11 +109,9 @@ def grade(recommendation: str, case: dict[str, Any]) -> str:
 
 
 def review_case(case: dict[str, Any], api_key: str) -> dict[str, Any]:
-    path = SNAPSHOTS / f"review-{case['issue']}.pkl"
-    if not path.exists():
+    snapshot = load_snapshot(case["issue"])
+    if snapshot is None:
         return {"issue": case["issue"], "skipped": "no snapshot"}
-    with path.open("rb") as handle:
-        snapshot = pickle.load(handle)
     review = ai_review.review(snapshot["evidence"], api_key, None, today=snapshot["today"])
     record = last_call()
     raw = record.get("data") or {}

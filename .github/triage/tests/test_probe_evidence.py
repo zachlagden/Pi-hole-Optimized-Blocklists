@@ -38,7 +38,7 @@ def test_matching_different_and_insufficient_are_distinct() -> None:
     assert live.cloaking_outcome(matching) == "matching" and live.cloaking_summary(matching) is None
     assert live.cloaking_outcome([live.Fetch("desktop", status=200), live.Fetch("mobile", status=200)]) == "insufficient"
     different = matching + [probe(200, "Other page", "other.example")]
-    assert live.cloaking_outcome(different) == "different" and "different final hosts" in (live.cloaking_summary(different) or "")
+    assert live.cloaking_outcome(different) == "different" and "ended on different hosts" in (live.cloaking_summary(different) or "")
 
 
 def test_live_fetch_streams_bounded_input_and_rejects_redirects(monkeypatch: MonkeyPatch) -> None:

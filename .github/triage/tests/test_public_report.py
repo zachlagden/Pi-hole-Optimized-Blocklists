@@ -168,8 +168,8 @@ def test_public_ai_view_is_plain_prose_without_observation_tags_or_comment_echoe
     assert "What the site is:** VirusTotal" not in block
     assert "- Reviewed host: example.com." in block
     assert "- Tranco rank: 4,197." in block
-    assert "- Desktop HTTP probe of https://example.com/: HTTP 200; final URL https://www.example.com/." in block
-    assert "- example.com registered 2000-05-29; age" in block
+    assert "- Desktop page request of https://example.com/: the server answered HTTP 200 at https://www.example.com/." in block
+    assert "- example.com was registered on 2000-05-29, about " in block and " years before this check." in block
     report = render.comment_markdown(item, [], None, review, [])
     assert "bot_measurement" not in report and "report.comment" not in report
 

@@ -41,7 +41,7 @@ def plan_type(current: set[str], suggested: str | None, reason: str) -> LabelPla
     plan.add.add(suggested)
     plan.remove |= wrong
     was = ", ".join(sorted(wrong)) or "no type label"
-    plan.notes.append(f"type changed from {was} to {suggested}: advisory issue classification")
+    plan.notes.append(f"type changed from {was} to {suggested}: the AI's reading of what the issue asks for")
     return plan
 
 
@@ -52,7 +52,7 @@ def plan_impact(current: set[str], impact: str | None, reason: str) -> LabelPlan
         return plan
     plan.add.add(label)
     plan.remove |= current & set(IMPACT_LABELS.values())
-    plan.notes.append(f"{label}: advisory impact estimate")
+    plan.notes.append(f"{label}: the AI's estimate")
     return plan
 
 

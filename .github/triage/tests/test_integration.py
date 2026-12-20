@@ -106,9 +106,9 @@ def test_material_rendering_preserves_unverified_and_unavailable_boundaries() ->
     rendered = render.comment_markdown(item, [], None, None, [])
     assert rendered.count("What they say is not verified, and a related issue or source is not evidence for blocking by association.") == 1
     assert "- `https://example.com/issues/8` (issue body): excerpt: Sam alleges Acme fraud" in rendered
-    assert "- `https://image.example/capture` (comment 10): not read (HTTP 403, unavailable)" in rendered
+    assert "- `https://image.example/capture` (comment 10): not read, because it answered HTTP 403" in rendered
     assert "image read" not in rendered
-    assert "Browser capture: partial, HTTP 200" in rendered
+    assert "Browser capture: the page loaded only in part (HTTP 200)." in rendered
     assert "site is offline" not in rendered
 
 
@@ -120,9 +120,9 @@ def test_no_key_reply_is_scope_correct_and_ignores_legacy_descriptions(scope: st
     assert command_runner.TIMING_WEEKLY in text and "Invented" not in text and "old model" not in text
     assert "site_description" not in context and "evidence_summary" not in context
     if scope == "subdomains":
-        assert "not the bare domains" in text
+        assert "not the domain itself" in text
     elif scope == "exact":
-        assert "exact hosts only" in text
+        assert "only the exact hosts named here" in text
     assert "allow it there" not in text
 
 

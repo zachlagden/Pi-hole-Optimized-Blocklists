@@ -58,7 +58,8 @@ def _virustotal_signals(evidence: Evidence) -> list[Signal]:
             names = ", ".join(reputable)
             signals.append(Signal(TOWARD_BLOCK, f"VirusTotal: {len(reputable)} reputable engines flag {vt.domain} ({names})"))
         elif vt.malicious + vt.suspicious == 0:
-            signals.append(Signal(NOTE, f"VirusTotal: no engine flagged {vt.domain} at recorded scan date {vt.last_analysis or 'unknown'}; neutral scanner evidence, not proof of safety"))
+            scanned = f"on {vt.last_analysis}" if vt.last_analysis else "on an unknown date"
+            signals.append(Signal(NOTE, f"VirusTotal: no engine flagged {vt.domain} when it was last scanned, {scanned}. That is not proof the site is safe"))
         elif not reputable:
             signals.append(Signal(NOTE, f"VirusTotal: only minor engines flag {vt.domain}, which is not enough by itself"))
     return signals
@@ -69,7 +70,7 @@ def _source_signals(evidence: Evidence) -> list[Signal]:
     signals = []
     intel = [name for name in blocking if name in THREAT_INTEL_SOURCES]
     if intel:
-        signals.append(Signal(TOWARD_BLOCK, "Listed by threat-intel sources: " + ", ".join(intel)))
+        signals.append(Signal(TOWARD_BLOCK, "Threat-intelligence feeds list it: " + ", ".join(intel)))
     if len(blocking) == 1 and blocking[0] in FP_PRONE_SOURCES:
         signals.append(Signal(TOWARD_ALLOW, f"Only one source blocks it, {blocking[0]}: {FP_PRONE_SOURCES[blocking[0]]}"))
     elif len(blocking) == 1:
@@ -124,8 +125,9 @@ def provider_flags(evidence: Evidence) -> list[str]:
         for marker in PROVIDER_PHISHING_TITLES:
             if marker in title and fetch.chain:
                 flags.append(
-                    f"HTTP {fetch.status} at {fetch.final_url}: page supplied title {fetch.title!r}; "
-                    f"matched substring {marker!r} (website-controlled heuristic, not an authenticated provider warning)"
+                    f"The page at {fetch.final_url} (HTTP {fetch.status}) has the title {fetch.title!r}, which reads like "
+                    "a hosting provider's phishing warning. The website writes its own title, so this is a hint and not "
+                    "a confirmed warning"
                 )
     return sorted(set(flags))
 
@@ -136,13 +138,13 @@ def _site_signals(evidence: Evidence) -> list[Signal]:
     if hops:
         signals.append(Signal(NOTE, "Page script redirects to " + ", ".join(hops[:3]) + ". Check those hosts too"))
     if evidence.cloaking:
-        signals.append(Signal(TOWARD_BLOCK, f"Possible cloaking: {evidence.cloaking}"))
+        signals.append(Signal(TOWARD_BLOCK, f"The site may show different pages to different visitors: {evidence.cloaking}"))
     if evidence.imitation:
         signals.append(Signal(TOWARD_BLOCK, f"The name imitates {evidence.imitation.service}: {evidence.imitation.reason}"))
     for lookalike in evidence.lookalikes:
-        signals.append(Signal(TOWARD_BLOCK, f"Looks like {lookalike.brand} (Tranco #{lookalike.rank:,}): {lookalike.reason}"))
+        signals.append(Signal(TOWARD_BLOCK, f"The name looks like {lookalike.brand}, a popular site (Tranco rank {lookalike.rank:,}): {lookalike.reason}"))
     if evidence.fetches and all(fetch.status is None for fetch in evidence.fetches):
-        signals.append(Signal(NOTE, "HTTP probes failed; this does not establish whether the browser loaded the site"))
+        signals.append(Signal(NOTE, "None of the bot's page requests got an answer. That does not show the site is offline, or what a browser would get"))
     return signals
 
 

@@ -11,6 +11,7 @@ from triage.domains import has_public_suffix, is_valid_domain, registrable
 from triage.email_reply import is_notification_url
 from triage.issue_form import IssueRequest
 from triage.live import MAX_BODY, PROFILES, RequestBudget, bounded_get, extracted_urls
+from triage.plain import request_problem
 from triage.policy import REFERENCE_HOSTS, SCANNER_GUI_HOSTS
 
 MAX_PAGES = 2
@@ -35,7 +36,10 @@ class PageReference:
 
 def describe(page: PageReference, domain: str) -> str:
     if page.error:
-        return f"The reporter's example page {page.url} could not be read ({page.error}), so its hostnames were not checked."
+        return (
+            f"The reporter's example page {page.url} could not be read, because {request_problem(page.error)}, "
+            "so its hostnames were not checked."
+        )
     if page.pointing:
         hosts = ", ".join(chain.host for chain in page.pointing)
         chains = "; ".join(chain.arrow for chain in page.pointing)
