@@ -2,7 +2,7 @@ import time
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from triage.live import DESKTOP_UA, content_outcome, safe_url
+from triage.live import DESKTOP_UA, content_outcome, on_host, safe_url
 
 if TYPE_CHECKING:
     from playwright.sync_api import ConsoleMessage, Page, Request, Response, Route, WebSocketRoute
@@ -23,6 +23,19 @@ class Capture:
     error: str | None = None
     status: int | None = None
     outcome: str = "unknown"
+    password_field: bool = False
+
+
+def recorded_outcome(capture: Capture) -> str:
+    return str(getattr(capture, "outcome", "") or ("failed" if capture.error else "captured"))
+
+
+def rendered_own_page(capture: Capture, domain: str) -> bool:
+    return (
+        recorded_outcome(capture) == "rendered"
+        and content_outcome(getattr(capture, "status", None), capture.text, capture.error) == "rendered"
+        and on_host(capture.final_url, domain)
+    )
 
 
 @dataclass
@@ -89,9 +102,11 @@ def _capture_page(page: "Page", status: int | None, error: str | None) -> Captur
         return Capture(None, "", "", error or "unsafe final browser URL", status, "failed")
     text = ""
     png = None
+    password_field = False
     try:
         text = page.inner_text("body", timeout=3000)[:MAX_TEXT]
         png = page.screenshot(full_page=False, timeout=3000)
+        password_field = page.query_selector("input[type=password]") is not None
     except Exception as capture_error:
         error = error or f"partial capture ({type(capture_error).__name__})"
     outcome = content_outcome(status, text)
@@ -99,7 +114,7 @@ def _capture_page(page: "Page", status: int | None, error: str | None) -> Captur
         outcome = "partial"
     elif error and outcome != "challenge" and not text:
         outcome = "failed"
-    return Capture(png, text, final_url, error, status, outcome)
+    return Capture(png, text, final_url, error, status, outcome, password_field)
 
 
 def capture(domain: str, url: str | None = None) -> Capture:

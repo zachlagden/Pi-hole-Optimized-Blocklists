@@ -24,7 +24,7 @@ from triage.policy import TYPOSQUAT_POOL
 from triage.repo_state import custom_matches, whitelist_matches
 from triage.state import TriageState, parse_state
 from triage.sources import apply_whitelist, load_sources, scan_sources
-from triage.typosquat import find_lookalikes
+from triage.typosquat import find_imitation, find_lookalikes
 
 T = TypeVar("T")
 CACHE_DIR = Path.home() / ".cache" / "issue-triage"
@@ -77,6 +77,7 @@ def gather_reputation(evidence: Evidence, vt_key: str | None) -> None:
     evidence.apex_tranco_rank = ranks.get(evidence.apex)
     if evidence.request.kind == "block" and ranks:
         evidence.lookalikes = find_lookalikes(evidence.domain, ranks, TYPOSQUAT_POOL)
+        evidence.imitation = find_imitation(evidence.domain, ranks, TYPOSQUAT_POOL)
 
 
 def gather_live(evidence: Evidence, take_screenshot: bool) -> None:

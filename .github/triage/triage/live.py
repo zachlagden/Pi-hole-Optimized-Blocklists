@@ -33,6 +33,7 @@ LITERAL_REDIRECT_RE = re.compile(r"""location(?:\.href)?\s*(?:=|\.replace\(|\.as
 VARIABLE_REDIRECT_RE = re.compile(r"""location(?:\.href)?\s*(?:=|\.replace\(|\.assign\()\s*([A-Za-z_$][\w$]*)""")
 ASSIGNMENT_RE = r"""(?:var|let|const)\s+{name}\s*=\s*["'](https?://[^"']+)["']"""
 TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
+PASSWORD_FIELD_RE = re.compile(r"""<input\b[^>]*\btype\s*=\s*["']?password""", re.IGNORECASE)
 
 
 @dataclass
@@ -48,6 +49,7 @@ class Fetch:
     excerpt: str = ""
     error: str | None = None
     outcome: str = "unknown"
+    password_field: bool = False
 
     @property
     def final_url(self) -> str:
@@ -242,7 +244,24 @@ def fetch_url(start: str, profile: str, fallback_http: bool = False) -> Fetch:
     result.script_redirects = script_redirects(text)
     result.excerpt = visible_text(text)
     result.outcome = content_outcome(result.status, result.title + " " + result.excerpt, result.error)
+    result.password_field = bool(PASSWORD_FIELD_RE.search(text[:MAX_BODY]))
     return result
+
+
+def on_host(url: str, domain: str) -> bool:
+    try:
+        parts = urlsplit(url)
+        return parts.scheme in {"http", "https"} and parts.hostname == domain
+    except ValueError:
+        return False
+
+
+def rendered_own_page(fetch: Fetch, domain: str) -> bool:
+    return (
+        fetch.outcome in {"unknown", "rendered"}
+        and content_outcome(fetch.status, fetch.title + " " + fetch.excerpt, fetch.error) == "rendered"
+        and on_host(fetch.final_url, domain)
+    )
 
 
 def fetch_all(domain: str) -> list[Fetch]:

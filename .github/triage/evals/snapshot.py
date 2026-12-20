@@ -17,7 +17,9 @@ from triage.github_api import GitHub
 from triage.issue_form import from_issue
 from triage.labels import TYPE_LABELS
 from triage.listparse import Entry
+from triage.live import PROFILES, Fetch, content_outcome
 from triage.reputation import VirusTotal
+from triage.screenshot import Capture
 from triage.sources import Source, SourceResult
 
 HERE = Path(__file__).resolve().parent
@@ -135,6 +137,20 @@ def pin_feeds(results: list[SourceResult], pinned: list[tuple[str, str, bool]]) 
     return results
 
 
+def pin_site(evidence: Evidence, site: dict[str, Any]) -> None:
+    url = f"https://{evidence.domain}/"
+    status, title = int(site["probe_status"]), str(site["probe_title"])
+    evidence.addresses = [str(address) for address in site["addresses"]]
+    evidence.fetches = [
+        Fetch(profile, url, [url], status, title, outcome=content_outcome(status, title)) for profile in PROFILES
+    ]
+    evidence.cloaking = None
+    error = str(site["capture_error"])
+    evidence.capture = Capture(None, "", url, error, int(site["capture_status"]), str(site["capture_outcome"]))
+    evidence.failures = [failure for failure in evidence.failures if not failure.startswith(("live fetch", "screenshot"))]
+    evidence.failures.append(f"screenshot: {error}")
+
+
 def feed_view(evidence: Evidence) -> list[list[Any]]:
     return sorted([result.source.name, entry.domain, entry.subdomains] for result in evidence.sources for entry in result.entries)
 
@@ -176,6 +192,8 @@ def collect_review(case: dict[str, Any], github: GitHub, today: date) -> dict[st
             os.environ["VIRUSTOTAL_API_KEY"] = saved_key
     evidence.failures = [failure for failure in evidence.failures if "PublishedUnknown" not in failure]
     evidence.virustotal = report_virustotal(body)
+    if "site" in case:
+        pin_site(evidence, case["site"])
     meta = {
         "issue": number,
         "domain": evidence.domain,
@@ -187,6 +205,7 @@ def collect_review(case: dict[str, Any], github: GitHub, today: date) -> dict[st
         "feeds_live": live_feeds,
         "feeds_used": feed_view(evidence),
         "feeds_pinned_from": pinned_from if pinned is not None and live_feeds != feed_view(evidence) else "",
+        "site_pinned_from": "case list" if "site" in case else "",
         "resolves": bool(evidence.addresses),
         "screenshot": bool(evidence.capture and evidence.capture.png),
         "capture_outcome": getattr(evidence.capture, "outcome", "") if evidence.capture else "none",

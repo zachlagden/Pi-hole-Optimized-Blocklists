@@ -319,8 +319,8 @@ def test_publication_is_stable_when_the_report_validates_the_review_again() -> N
         )
 
 
-def test_the_prompt_tells_the_model_the_three_bases_exist() -> None:
+def test_the_prompt_tells_the_model_the_four_bases_exist() -> None:
     section = ai_review.SYSTEM_PROMPT.split("<how_your_answer_is_used>")[1].split("</how_your_answer_is_used>")[0]
-    for identifier in (basis.LONE_FEED, basis.REREGISTERED, basis.ENDPOINT):
+    for identifier in (basis.LONE_FEED, basis.REREGISTERED, basis.ENDPOINT, basis.IMITATION):
         assert identifier in section
     assert "medium confidence at most" in section

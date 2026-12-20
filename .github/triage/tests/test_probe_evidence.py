@@ -111,12 +111,17 @@ class FakePage:
     url = "https://example.com/path"
     main_frame = "main"
 
-    def __init__(self, text: str, screenshot_error: bool = False) -> None:
+    def __init__(self, text: str, screenshot_error: bool = False, password_field: bool = False) -> None:
         self.text = text
         self.screenshot_error = screenshot_error
+        self.password_field = password_field
 
     def inner_text(self, selector: str, timeout: int) -> str:
         return self.text
+
+    def query_selector(self, selector: str) -> object | None:
+        assert selector == "input[type=password]"
+        return object() if self.password_field else None
 
     def screenshot(self, full_page: bool, timeout: int) -> bytes:
         if self.screenshot_error:

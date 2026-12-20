@@ -6,7 +6,7 @@ A developer tool that scores the bot's seven prompts against closed issues whose
 
 | Set | Cases | Ground truth |
 |---|---|---|
-| `review` | 27 closed issues in `cases.json` | What the maintainer did, read from each issue's closing comments and the entry he wrote |
+| `review` | 28 closed issues in `cases.json` | What the maintainer did, read from each issue's closing comments and the entry he wrote |
 | `classify` | Every issue in the repository, as filed | The type label the issue ended with |
 | `titles` | Every issue in the repository, with its first title | The title the maintainer set by hand |
 | `useful`, `audience`, `extraction`, `fp_review` | Fictional cases in `small_sets.json` | Written with the cases |
@@ -23,6 +23,7 @@ Each review case scores two answers. `raw` is the recommendation the model retur
 - There is no VirusTotal key on a developer machine. Where the bot's report on the issue quotes VirusTotal figures, the snapshot copies them, and the model sees them with the source "figures copied from the bot's earlier report on this issue".
 - Feeds drift, and feed URLs in an old `blocklists.conf` die. Where the bot's report has an "Upstream sources" table, the snapshot uses that table instead of today's scan and drops today's download errors. A case filed before the bot existed names its feeds in `cases.json`. `snapshots/index.json` records what today's scan found and what the snapshot used.
 - DNS, HTTP probes, the browser capture, RDAP and the Wayback Machine are read live on the day of the snapshot.
+- A case whose site changed between the report and the snapshot can pin the site in `cases.json` under `site`: the DNS answer, the status and title every probe returned, and the browser outcome, all copied from the bot's report on the issue. #272 does, because the registrar suspended its domain a few hours after the report.
 
 ## Run it
 
@@ -85,3 +86,22 @@ The eight published answers still marked wrong are all cases where the model gav
 Seven published answers changed, all to the maintainer's decision: allow on #236 and #239 (lone feed) and #238 (re-registered), and block on #35, #36, #38 and #179 (host measurements). The two still marked wrong are false positives where the model said allow and no check passes: #167 is listed by `hagezi_windows`, which is not in `policy.FP_PRONE_SOURCES`, and #59 was filed before the bot existed, so its snapshot has no VirusTotal record and its feed is not in that set either.
 
 The wording of the prompt paragraph that tells the model about these checks changes its answers. A version that described each check's conditions made the model stop citing the screenshot on #52, which the published answer needs, and one that listed the checks beside the other supports turned #112 from block to "needs info" in half the runs. The paragraph now names only the observation ids, and eight repeats each of #52, #112, #35 and #179 gave the same answer every time. Repeat those four before changing it.
+
+## After the imitation basis
+
+A fourth check in `triage/basis.py` carries a block on a malicious request when the look-alike check names the service a hostname imitates, the domain is at most 30 days old and the bot saw no ordinary page. #272 joined the cases with it: a hostname shaped like an AWS console address, 13 days old, behind a bot challenge, which the bot's first report answered with "needs info" and the maintainer blocked. `results/service-imitation.json` holds one review run. The table compares `main` before the change with the change, both on 28 cases and the same snapshots.
+
+| | Before (1 run) | After (3 runs) |
+|---|---|---|
+| Model's own recommendation: exact, acceptable, wrong | 20, 6, 2 | 21, 6, 1 |
+| Published recommendation: exact, acceptable, wrong | 18, 7, 3 | 19, 7, 2 in two runs, and 18, 7, 3 in one |
+| Refusals and failed calls | 0 | 0 |
+
+The one answer that changed is #272, from "needs info" to block at medium confidence in every run. The other 27 cases score as they did before, except that one run in three lost the block on #38: the model cited `cname.chain`, an observation that case does not have, so the published answer fell back to "needs info". That case flickers either way: eight repeats of #38 on `main` gave one "needs info" from the model itself, and eight repeats with the change gave block every time.
+
+The prompt changed in three places. "three checks" became "four checks". The sentence about `basis.endpoint` now reads "`basis.endpoint` or `basis.imitation`". The list of what counts as positive evidence for a malicious block gained one sentence that names `basis.imitation`. Two smaller variants were measured first, eight repeats each:
+
+- A separate sentence for `basis.imitation` beside the one for `basis.endpoint`, with no change to the evidence list. #272 came out as block in six runs of eight, and the model's own answer on #147 moved from "needs info" to decline in three runs of seven, where `main` said "needs info" eight times of eight.
+- Only the id added to the `basis.endpoint` sentence. #147 held, and #272 came out as block in three runs of eight, because the paragraph on malicious requests still told the model that nothing short of a captured page or a scanner result is enough.
+
+With the wording that shipped, eight repeats each of #272, #147, #52, #112, #35 and #179 gave the maintainer's answer every time (#147 accepts "needs info"). Repeat those six before changing either paragraph.

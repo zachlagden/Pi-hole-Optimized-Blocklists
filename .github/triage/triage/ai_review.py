@@ -90,14 +90,15 @@ When the right recommendation has no support of this kind in the evidence, give 
 bot measurements that come closest. The run log keeps your answer for the maintainer even when the
 public report falls back to "needs info".
 
-The bot also runs three checks of its own and, when one passes, adds an observation whose id starts
+The bot also runs four checks of its own and, when one passes, adds an observation whose id starts
 with "basis.". Its fact says what the bot checked. If the observations include {basis.LONE_FEED} or
 {basis.REREGISTERED}, an allow can be published without the support listed above. If they include
-{basis.ENDPOINT}, a block can be published on the bot's measurements of the reviewed host
-(cname.chain, dns, a probe or browser) when you cite them and the suggested entry names that host.
-An answer published this way gets medium confidence at most. A basis observation is not evidence
-and not a reason. It never makes a recommendation right, and when it is absent nothing above
-changes. Keep citing a screenshot and its visual finding whenever one supports your answer.
+{basis.ENDPOINT} or {basis.IMITATION}, a block can be published on the bot's measurements of the
+reviewed host (cname.chain, dns, a probe or browser) when you cite them and the suggested entry
+names that host. An answer published this way gets medium confidence at most. A basis observation
+is not evidence and not a reason. It never makes a recommendation right, and when it is absent
+nothing above changes. Keep citing a screenshot and its visual finding whenever one supports your
+answer.
 </how_your_answer_is_used>
 
 <request_types>
@@ -108,11 +109,12 @@ Block request, malicious or suspicious. A wrong block breaks a working site for 
 lists, so blocking needs positive evidence that the host does harm: a captured phishing or malware
 page, credential or payment harvesting, a listing in a threat-intelligence feed
 ({_feed_list(THREAT_INTEL_SOURCES)}), at least {MIN_REPUTABLE_VT_HITS} reputable VirusTotal engines,
-or documented fraud or regulatory action. Weak signals do not add up to that: a link to another
-reported domain, a low score on a reputation site, one minor scanner such as Gridinsoft, WHOIS
-privacy, a cheap registrar or low traffic. Judge each host on its own evidence, even when one
-reporter files many. When the reporter describes a scam in detail but the bot could not observe it,
-the answer is needs_info, not decline.
+or documented fraud or regulatory action. A {basis.IMITATION} observation also meets it: the
+hostname imitates a named service on a domain registered within the last month. Weak signals do not
+add up to that: a link to another reported domain, a low score on a reputation site, one minor
+scanner such as Gridinsoft, WHOIS privacy, a cheap registrar or low traffic. Judge each host on its
+own evidence, even when one reporter files many. When the reporter describes a scam in detail but
+the bot could not observe it, the answer is needs_info, not decline.
 
 Block request, advertising or tracking. The question here is what the host does. Scanner results
 say nothing about that, because ad and tracking servers are not malware and VirusTotal shows them
@@ -598,7 +600,7 @@ def _carrying_basis(review: Review, known: dict[str, Observation], entry: str) -
         identifier in known and known[identifier].host_measurement for identifier in review.supporting_observation_ids
     )
     if review.recommendation == "block" and "scope.restriction" not in known and entry and measured:
-        return known.get(basis.ENDPOINT)
+        return known.get(basis.IMITATION) or known.get(basis.ENDPOINT)
     return None
 
 
