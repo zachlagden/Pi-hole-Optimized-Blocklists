@@ -3,6 +3,7 @@ import textwrap
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from triage.demotion import wildcard_override
 from triage.domains import clean_domain, hosted_platform, shared_platform
 from triage.policy import PLATFORM_ALLOW_EXCEPTIONS, SHARED_PATH_HOSTS
 from triage.listparse import extract_entry
@@ -97,25 +98,48 @@ def allow_covers(text: str, domain: str, scope: str) -> bool:
 
 
 def block_covers(files: dict[str, str], domain: str, exact: bool) -> bool:
+    whitelist = files.get("whitelist.txt", "")
     for match in custom_matches_text(files, domain):
         entry = extract_entry(match.entry, allow_wildcards=True)
-        if entry and (exact or entry.subdomains):
+        if entry is None or entry.domain != domain and wildcard_override(entry.domain, whitelist):
+            continue
+        if exact or entry.subdomains:
             return True
     return False
+
+
+def whitelist_conflict(text: str, domain: str, exact: bool) -> str | None:
+    if own := whitelist_matches_text(text, domain):
+        return f"which allows it through `{own[0].entry}`, so the build would leave the entry out; remove that allowance first"
+    if exact:
+        return None
+    if entry := wildcard_override(domain, text):
+        return (
+            f"which allows a host under it through `{entry}`, so the build would publish `||{domain}^` as an exact entry "
+            f"that blocks `{domain}` only; use `/block exact`, or remove that allowance first"
+        )
+    return None
 
 
 def whitelist_conflicts(text: str, domain: str, exact: bool) -> bool:
-    if whitelist_matches_text(text, domain):
-        return True
-    if exact:
-        return False
-    if whitelist_matches_text(text, "x." + domain):
-        return True
-    for raw in text.splitlines():
-        base = clean_domain(exact_regex_host(raw.split("#", 1)[0].strip()))
-        if base and base.endswith("." + domain):
-            return True
-    return False
+    return whitelist_conflict(text, domain, exact) is not None
+
+
+def allow_side_effects(domains: list[str], scope: str, wildcards: dict[str, list[str]], whitelist_before: str) -> list[str]:
+    effects: list[str] = []
+    for wildcard, feeds in sorted(wildcards.items()):
+        if wildcard_override(wildcard, whitelist_before):
+            continue
+        rule = f"`||{wildcard}^` ({', '.join(feeds)})"
+        if any(domain.endswith("." + wildcard) for domain in domains):
+            effects.append(
+                f"{rule} becomes an exact entry, because a wildcard cannot cover a host the whitelist allows. `{wildcard}` "
+                "stays blocked, and so does each hostname under it that a feed lists and the whitelist does not allow. "
+                "Its other hostnames are no longer blocked."
+            )
+        elif scope == "exact" and wildcard in domains:
+            effects.append(f"{rule} is left out, so a hostname under `{wildcard}` stays blocked only where a feed lists it.")
+    return effects
 
 
 def plan_domains(command: Command, domains: list[str], files: dict[str, str]) -> DomainPlan:
@@ -132,8 +156,8 @@ def plan_domains(command: Command, domains: list[str], files: dict[str, str]) ->
                 f"`{domain}` hosts other people's sites (`{platform}`), so allowing its subdomains would unblock "
                 f"all of them; use `/allow exact`, or allow the specific host"
             )
-        if command.action == "block" and whitelist_conflicts(whitelist, domain, command.exact):
-            plan.problems.append(f"`{domain}` conflicts with `whitelist.txt`; remove that allowance first")
+        if command.action == "block" and (conflict := whitelist_conflict(whitelist, domain, command.exact)):
+            plan.problems.append(f"`{domain}` conflicts with `whitelist.txt`, {conflict}")
         covered = block_covers(files, domain, command.exact) if command.action == "block" else allow_covers(whitelist, domain, command.scope)
         broader_input = any(
             domain.endswith("." + parent) for parent in normalized

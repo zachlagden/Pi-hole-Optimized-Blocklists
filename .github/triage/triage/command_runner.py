@@ -11,6 +11,7 @@ from triage import allow_reply
 from triage.commands import (
     Command,
     allow_entries_for,
+    allow_side_effects,
     append_block,
     entries_for,
     entry_block,
@@ -24,10 +25,13 @@ from triage.github_api import GitHub
 from triage.issue_form import from_issue
 from triage.publication import MAX_DOMAINS, PendingChange
 from triage.lint import Problem, new_problems
+from triage.listparse import extract_entry, parent_domains
 from triage.repo_ops import MergeConflict, RepoOps
+from triage.sources import Source, SourceResult, load_sources, scan_sources
 from triage.state import TriageState, parse_state
 
 CHANGE_ATTEMPTS = 4
+Scan = Callable[[list[Source], set[str]], list[SourceResult]]
 TIMING_NOW = "A rebuild was queued. Publication is pending verification of a successful build."
 TIMING_WEEKLY = "Publication is pending the next successful weekly rebuild (Sundays 00:00 UTC)."
 
@@ -55,6 +59,7 @@ class Merged:
     path: str = ""
     merge_sha: str = ""
     failures: list[str] = field(default_factory=list)
+    configuration: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -89,7 +94,7 @@ def run(number: int, comment_id: int, repo_root: Path, discord: Discord | None) 
     issue = github.issue(number)
     actor = Actor((comment.get("user") or {}).get("login", ""), os.environ.get("ANTHROPIC_API_KEY"))
     try:
-        outcome = refuse(ops, number, comment_id, command.error) if command.error else handle(github, ops, issue, command, comment_id, repo_root, discord, actor)
+        outcome = refuse(ops, number, comment_id, command.error) if command.error else handle(github, ops, issue, command, comment_id, repo_root, discord, actor, scan_sources)
     except Exception as error:
         print(json.dumps({"status": "failed", "stage": "merge result not recorded", "error_type": type(error).__name__}))
         ops.comment(number, f"`/{command.action}` could not complete merge processing ({type(error).__name__}). The merge outcome was not confirmed; check related PRs before retrying.")
@@ -105,7 +110,40 @@ def refuse(ops: RepoOps, number: int, comment_id: int, reason: str) -> CommandOu
     return CommandOutcome("refused")
 
 
-def handle(github: GitHub, ops: RepoOps, issue: dict, command: Command, comment_id: int, repo_root: Path, discord: Discord | None, actor: Actor | None = None) -> CommandOutcome:
+def wildcards_above(domains: list[str], configuration: dict[str, str], repo_root: Path, scan: Scan | None) -> tuple[dict[str, list[str]], list[str]]:
+    targets = {name for domain in domains for name in (domain, *parent_domains(domain))}
+    found: dict[str, list[str]] = {}
+    for path, text in sorted(configuration.items()):
+        if not path.startswith("custom/"):
+            continue
+        for line in text.splitlines():
+            entry = extract_entry(line, allow_wildcards=True)
+            if entry and entry.subdomains and entry.domain in targets and path not in found.setdefault(entry.domain, []):
+                found[entry.domain].append(path)
+    unchecked: list[str] = []
+    for result in scan(load_sources(repo_root), targets) if scan else []:
+        if result.error:
+            unchecked.append(result.source.name)
+        for entry in result.entries:
+            if entry.subdomains and result.source.name not in found.setdefault(entry.domain, []):
+                found[entry.domain].append(result.source.name)
+    return found, unchecked
+
+
+def side_effects_note(command: Command, merged: Merged, repo_root: Path, scan: Scan | None) -> str:
+    wildcards, unchecked = wildcards_above(merged.domains, merged.configuration, repo_root, scan)
+    effects = allow_side_effects(merged.domains, command.scope, wildcards, merged.configuration.get("whitelist.txt", ""))
+    lines = ["Side effects at the next build:"] + [f"- {effect}" for effect in effects] if effects else []
+    if unchecked:
+        noun = "feed" if len(unchecked) == 1 else "feeds"
+        lines.append(f"Wildcard rules above the allowed hosts could not be checked in {len(unchecked)} {noun} ({', '.join(unchecked)}).")
+    return "\n".join(lines)
+
+
+def handle(
+    github: GitHub, ops: RepoOps, issue: dict, command: Command, comment_id: int, repo_root: Path, discord: Discord | None,
+    actor: Actor | None = None, scan: Scan | None = None,
+) -> CommandOutcome:
     number = issue["number"]
     if command.action == "retriage":
         ops.dispatch("issue-triage.yml", {"issue": str(number)})
@@ -159,6 +197,9 @@ def handle(github: GitHub, ops: RepoOps, issue: dict, command: Command, comment_
     closing = f"Configuration merged in [#{merged.pr}]({merged.pr_url}) ({', '.join(f'`{entry}`' for entry in merged.entries)}). {timing}"
     if command.action == "allow":
         closing = allow_reply.mention((actor or Actor("")).login, allow_reply.closing_line(merged.pr, merged.entries, command.scope, timing)) + f"\n\nMerged PR: {merged.pr_url}"
+        notes: list[str] = []
+        stage("wildcard side effects", lambda: notes.append(side_effects_note(command, merged, repo_root, scan)))
+        closing += "".join(f"\n\n{note}" for note in notes if note)
     elif command.message:
         closing = command.message + "\n\n" + closing
     if merged.skipped:
@@ -216,7 +257,7 @@ def file_note(command: Command, domains: list[str], state: TriageState | None, n
 def change_once(ops: RepoOps, issue: dict, command: Command, domains: list[str], state: TriageState | None, category: str | None, service: str) -> Merged:
     number = issue["number"]
     base_sha = ops.main_sha()
-    files = ops.read_configuration(base_sha)
+    files = dict(ops.read_configuration(base_sha))
     plan = plan_domains(command, domains, files)
     if plan.problems:
         raise RefusedChange("Nothing changed:\n" + "\n".join(f"- {problem}" for problem in plan.problems))
@@ -249,7 +290,7 @@ def change_once(ops: RepoOps, issue: dict, command: Command, domains: list[str],
         ops.close_pr(pr)
         ops.delete_branch(branch)
         raise
-    merged = Merged(pr, pr_url, entries, TIMING_WEEKLY, domains, plan.skipped, path, merge_sha)
+    merged = Merged(pr, pr_url, entries, TIMING_WEEKLY, domains, plan.skipped, path, merge_sha, configuration=files)
     try:
         ops.delete_branch(branch)
     except Exception as error:

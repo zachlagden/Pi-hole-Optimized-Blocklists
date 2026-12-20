@@ -12,7 +12,7 @@ from triage import (
     ai_review, command_runner, dns_chain, domain_extraction, lint, live, page_hosts, published, render, reputation, rerun,
     scheduled, screenshot, signals, titles, verdict, wayback,
 )
-from triage.coverage import build_coverage
+from triage.coverage import active_custom_matches, build_coverage, custom_wildcards, overridden_above
 from triage.discord import AI_SKIPPED_NOTICE, Discord, ai_failure_field, plain_embed, triage_embed
 from triage.domains import registrable, self_and_parents, shared_platform
 from triage.evidence import Evidence
@@ -23,7 +23,7 @@ from triage.materials import collect_materials
 from triage.policy import TYPOSQUAT_POOL
 from triage.repo_state import custom_matches, whitelist_matches
 from triage.state import TriageState, parse_state
-from triage.sources import load_sources, scan_sources
+from triage.sources import apply_whitelist, load_sources, scan_sources
 from triage.typosquat import find_lookalikes
 
 T = TypeVar("T")
@@ -42,20 +42,23 @@ def attempt(evidence: Evidence, label: str, action: Callable[[], T], default: T)
 
 def gather_repo_and_sources(evidence: Evidence, repo_root: Path) -> None:
     domain, apex = evidence.domain, evidence.apex
-    evidence.custom = custom_matches(repo_root, domain)
     evidence.whitelist = whitelist_matches(repo_root, domain)
     evidence.cname = attempt(evidence, "CNAME chain", lambda: dns_chain.resolve_host(domain), None)
     hops = evidence.cname_hops
     targets = set(self_and_parents(domain)) | {apex} | {name for hop in hops for name in self_and_parents(hop)}
     sources = load_sources(repo_root)
     evidence.sources = attempt(evidence, "source scan", lambda: scan_sources(sources, targets), [])
+    custom = {name: custom_matches(repo_root, name) for name in dict.fromkeys([domain, apex, *hops])}
+    wildcards = {wildcard for matches in custom.values() for wildcard in custom_wildcards(matches)}
+    overridden = apply_whitelist(evidence.sources, (repo_root / "whitelist.txt").read_text(), wildcards)
+    custom = {name: active_custom_matches(matches, overridden) for name, matches in custom.items()}
+    evidence.custom = custom[domain]
+    evidence.overridden = overridden_above(domain, overridden)
     evidence.coverage = build_coverage(domain, evidence.sources, evidence.custom, evidence.whitelist)
     if apex != domain:
-        evidence.apex_coverage = build_coverage(
-            apex, evidence.sources, custom_matches(repo_root, apex), whitelist_matches(repo_root, apex)
-        )
+        evidence.apex_coverage = build_coverage(apex, evidence.sources, custom[apex], whitelist_matches(repo_root, apex))
     evidence.cname_coverage = [
-        build_coverage(hop, evidence.sources, custom_matches(repo_root, hop), whitelist_matches(repo_root, hop)) for hop in hops
+        build_coverage(hop, evidence.sources, custom[hop], whitelist_matches(repo_root, hop)) for hop in hops
     ]
     evidence.published = attempt(evidence, "published lists", lambda: published.search_published({domain, apex, *hops}), None)
 

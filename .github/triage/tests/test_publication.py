@@ -64,9 +64,9 @@ def record(root: Path, lists: Path, feed_check: dict | None = None) -> dict:
     return manifest
 
 
-def pending(action: str = "block", scope: str = "domain", category: str = "malicious") -> PendingChange:
-    entries = publication.entries_for(["example.com"], scope == "exact") if action == "block" else publication.allow_entries_for(["example.com"], scope)
-    return PendingChange(7, 133, "https://example.com/pr/133", SHA, action, f"custom/{category}.txt" if action == "block" else "whitelist.txt", ["example.com"], entries, scope)
+def pending(action: str = "block", scope: str = "domain", category: str = "malicious", domain: str = "example.com") -> PendingChange:
+    entries = publication.entries_for([domain], scope == "exact") if action == "block" else publication.allow_entries_for([domain], scope)
+    return PendingChange(7, 133, "https://example.com/pr/133", SHA, action, f"custom/{category}.txt" if action == "block" else "whitelist.txt", [domain], entries, scope)
 
 
 class FakeGitHub:
@@ -143,15 +143,71 @@ def test_exact_block_accepts_host_or_ancestor_wildcard(build: tuple[Path, Path])
     assert publication.publish(github, lists, root).published == [133]
 
 
-def test_nsfw_host_and_abp_formats(build: tuple[Path, Path]) -> None:
+def test_nsfw_block_needs_the_wildcard_in_both_nsfw_lists(build: tuple[Path, Path]) -> None:
     root, lists = build
     (root / "custom/nsfw.txt").write_text("||example.com^\n")
-    (lists / "nsfw.txt").write_text("example.com\n")
+    (lists / "nsfw.txt").write_text("||example.com^\n")
     (lists / "nsfw_abp.txt").write_text("||example.com^\n")
     record(root, lists)
     github: Any = FakeGitHub(pending(category="nsfw"))
     assert publication.publish(github, lists, root).published == [133]
-    assert "NSFW descendants are covered by nsfw_abp.txt" in github.data[0]["body"]
+    assert github.data[0]["body"].endswith("Published lists now include the verified `/block` change merged in #133.")
+
+
+@pytest.mark.parametrize("demoted", ["nsfw.txt", "nsfw_abp.txt"])
+def test_nsfw_block_demoted_to_an_exact_entry_is_not_confirmed(build: tuple[Path, Path], demoted: str) -> None:
+    root, lists = build
+    (root / "custom/nsfw.txt").write_text("||example.com^\n")
+    for name in ("nsfw.txt", "nsfw_abp.txt"):
+        (lists / name).write_text("0.0.0.0 example.com\n" if name == demoted else "||example.com^\n")
+    record(root, lists)
+    github: Any = FakeGitHub(pending(category="nsfw"))
+    result = publication.publish(github, lists, root)
+    assert result.published == [] and result.pending[0]["reason"] == f"requested block scope is not present in {demoted}"
+
+
+def test_block_is_confirmed_when_a_feed_wildcard_above_it_absorbs_the_entry(build: tuple[Path, Path]) -> None:
+    root, lists = build
+    (root / "custom/malicious.txt").write_text("||ads.example.com^\n")
+    (lists / "malicious.txt").write_text("||ads.example.com^\n")
+    (lists / "all_domains.txt").write_text("||example.com^\n||unrelated.example^\n0.0.0.0 host.example\n")
+    record(root, lists)
+    github: Any = FakeGitHub(pending(domain="ads.example.com"))
+    assert publication.publish(github, lists, root).published == [133]
+
+
+def test_block_demoted_by_the_whitelist_stays_pending(build: tuple[Path, Path]) -> None:
+    root, lists = build
+    (lists / "malicious.txt").write_text("0.0.0.0 example.com\n0.0.0.0 ads.example.com\n")
+    (lists / "all_domains.txt").write_text("0.0.0.0 example.com\n0.0.0.0 ads.example.com\n")
+    record(root, lists)
+    github: Any = FakeGitHub(pending())
+    result = publication.publish(github, lists, root)
+    assert result.published == [] and result.pending[0]["reason"] == "requested block scope is not present in malicious.txt"
+
+
+@pytest.mark.parametrize("scope", ["domain", "exact", "subdomains"])
+def test_allow_under_a_demoted_wildcard_is_confirmed(build: tuple[Path, Path], scope: str) -> None:
+    root, lists = build
+    change = pending(action="allow", scope=scope, domain="cws.example.com")
+    (root / "whitelist.txt").write_text(change.entries[0] + "\n")
+    (lists / "comprehensive.txt").write_text("0.0.0.0 example.com\n0.0.0.0 cws-eu.example.com\n||unrelated.example^\n")
+    (lists / "all_domains.txt").write_text("0.0.0.0 example.com\n0.0.0.0 cws-eu.example.com\n||unrelated.example^\n")
+    record(root, lists)
+    github: Any = FakeGitHub(change)
+    assert publication.publish(github, lists, root).published == [133]
+
+
+@pytest.mark.parametrize("scope", ["domain", "exact", "subdomains"])
+def test_allow_under_a_wildcard_that_still_covers_it_stays_pending(build: tuple[Path, Path], scope: str) -> None:
+    root, lists = build
+    change = pending(action="allow", scope=scope, domain="cws.example.com")
+    (root / "whitelist.txt").write_text(change.entries[0] + "\n")
+    (lists / "comprehensive.txt").write_text("||example.com^\n")
+    record(root, lists)
+    github: Any = FakeGitHub(change)
+    result = publication.publish(github, lists, root)
+    assert result.published == [] and result.pending[0]["reason"] == "allowed scope is still blocked in comprehensive.txt"
 
 
 @pytest.mark.parametrize("output,scope,blocking", [

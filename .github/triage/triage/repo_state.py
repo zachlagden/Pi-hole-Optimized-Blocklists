@@ -32,7 +32,7 @@ def custom_matches_text(files: dict[str, str], domain: str) -> list[RepoMatch]:
     return matches
 
 
-def _pattern_for(line: str) -> re.Pattern[str] | None:
+def whitelist_pattern(line: str) -> re.Pattern[str] | None:
     try:
         if line.startswith("/") and line.endswith("/") and len(line) > 2:
             return re.compile(line[1:-1])
@@ -44,7 +44,7 @@ def _pattern_for(line: str) -> re.Pattern[str] | None:
 
 
 def _whitelist_hit(line: str, domain: str) -> str | None:
-    pattern = _pattern_for(line)
+    pattern = whitelist_pattern(line)
     if pattern is not None:
         return "pattern" if pattern.search(domain) else None
     entry = clean_domain(line)

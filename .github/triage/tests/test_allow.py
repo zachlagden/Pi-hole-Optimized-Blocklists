@@ -11,7 +11,9 @@ from triage import ai_review, allow_reply, command_runner, commands
 from triage.commands import HELP, allow_entries_for, allow_entry, allow_problems, parse
 from triage.github_api import GitHub
 from triage.issue_form import from_issue
+from triage.listparse import Entry
 from triage.repo_state import whitelist_matches
+from triage.sources import Source, SourceResult
 from triage.state import TriageState, parse_state
 
 REPO = Path(__file__).resolve().parents[3]
@@ -352,3 +354,69 @@ def test_lock_release_failure_has_merged_outcome(repo: Path) -> None:
     outcome = command_runner.handle(FakeGitHub(), ops, issue(), commands.Command("allow", domains=["shop.example"]), 99, repo, None)
     assert outcome.pr == 133 and outcome.failed_stages == ["lock release (RuntimeError)"]
     assert any("triage-change:" in call[2] for call in ops.calls if call[0] == "comment")
+
+
+FEEDS = "https://feeds.example/wide.txt|wide_feed|comprehensive|abp\nhttps://feeds.example/flat.txt|flat_feed|advertising\n"
+
+
+def wide_scan(sources: list[Source], targets: set[str]) -> list[SourceResult]:
+    assert targets == {"cdn.shop.example", "shop.example"}
+    return [
+        SourceResult(sources[0], [Entry("shop.example", True)]),
+        SourceResult(sources[1], [Entry("shop.example", False)], error="HTTP 503"),
+    ]
+
+
+def test_allow_side_effects_cover_parent_wildcards_and_exact_allows_on_a_wildcard() -> None:
+    wildcards = {"shop.example": ["wide_feed", "custom/tracking.txt"], "cdn.shop.example": ["wide_feed"], "wild.example": ["wide_feed"]}
+    above = commands.allow_side_effects(["cdn.shop.example"], "domain", wildcards, WHITELIST)
+    assert above == [
+        "`||shop.example^` (wide_feed, custom/tracking.txt) becomes an exact entry, because a wildcard cannot cover a host the "
+        "whitelist allows. `shop.example` stays blocked, and so does each hostname under it that a feed lists and the whitelist "
+        "does not allow. Its other hostnames are no longer blocked."
+    ]
+    exact = commands.allow_side_effects(["cdn.shop.example"], "exact", wildcards, WHITELIST)
+    assert len(exact) == 2 and exact[0].startswith("`||cdn.shop.example^` (wide_feed) is left out")
+    assert "stays blocked only where a feed lists it" in exact[0]
+    assert commands.allow_side_effects(["cdn.shop.example"], "subdomains", wildcards, WHITELIST) == above
+    assert commands.allow_side_effects(["x.wild.example"], "exact", wildcards, WHITELIST) == []
+    assert commands.allow_side_effects(["cdn.shop.example"], "domain", {}, WHITELIST) == []
+
+
+def test_allow_names_the_upstream_wildcard_it_demotes(repo: Path) -> None:
+    (repo / "blocklists.conf").write_text(FEEDS)
+    ops: Any = FakeOps()
+    command = commands.Command("allow", domains=["cdn.shop.example"])
+    outcome = command_runner.handle(FakeGitHub(), ops, issue(), command, 99, repo, None, command_runner.Actor("sam"), wide_scan)
+    assert outcome.status == "pending_publication" and outcome.failed_stages == []
+    closing = next(call[2] for call in ops.calls if call[0] == "comment")
+    assert closing.startswith("@sam Allowed in #133 (`cdn.shop.example`, the domain and all its subdomains). " + TIMING)
+    assert "Side effects at the next build:\n- `||shop.example^` (wide_feed) becomes an exact entry" in closing
+    assert "Its other hostnames are no longer blocked." in closing
+    assert "Wildcard rules above the allowed hosts could not be checked in 1 feed (flat_feed)." in closing
+    assert closing.index("Side effects") < closing.index("<!-- triage-change:")
+
+
+def test_allow_reads_custom_wildcards_without_a_feed_scan(repo: Path) -> None:
+    ops: Any = FakeOps()
+    ops.files["custom/tracking.txt"] = "||shop.example^\n"
+    command = commands.Command("allow", exact=True, domains=["cdn.shop.example"])
+    command_runner.handle(FakeGitHub(), ops, issue(), command, 99, repo, None, command_runner.Actor("sam"))
+    closing = next(call[2] for call in ops.calls if call[0] == "comment")
+    assert "- `||shop.example^` (custom/tracking.txt) becomes an exact entry" in closing
+    plain: Any = FakeOps()
+    command_runner.handle(FakeGitHub(), plain, issue(), commands.Command("allow", domains=["cdn.shop.example"]), 99, repo, None)
+    assert "Side effects" not in next(call[2] for call in plain.calls if call[0] == "comment")
+
+
+def test_failed_side_effect_lookup_is_a_named_stage_after_the_merge(repo: Path) -> None:
+    def broken(sources: list[Source], targets: set[str]) -> list[SourceResult]:
+        raise RuntimeError("private evidence must not be printed")
+
+    (repo / "blocklists.conf").write_text(FEEDS)
+    ops: Any = FakeOps()
+    outcome = command_runner.handle(FakeGitHub(), ops, issue(), commands.Command("allow", domains=["cdn.shop.example"]), 99, repo, None, None, broken)
+    assert outcome.merged and outcome.failed_stages == ["wildcard side effects (RuntimeError)"]
+    comments = [call[2] for call in ops.calls if call[0] == "comment"]
+    assert comments[0].startswith("Allowed in #133") and "Side effects" not in comments[0]
+    assert all("private evidence" not in text for text in comments)
