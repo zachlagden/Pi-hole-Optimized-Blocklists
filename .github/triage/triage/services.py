@@ -46,6 +46,7 @@ class Service:
     labels: frozenset[str] = frozenset()
     suffixes: tuple[str, ...] = ()
     addresses: tuple[str, ...] = ()
+    region_words: frozenset[str] = frozenset()
 
     @property
     def owned_labels(self) -> frozenset[str]:
@@ -64,7 +65,7 @@ SERVICES: tuple[Service, ...] = (
     Service(
         "AWS", "Amazon", ("aws", "amazonaws", "awsconsole"), AMAZON_DOMAINS,
         labels=AMAZON_LABELS, suffixes=("aws", "amazon"),
-        addresses=("aws.amazon.com", "amazonaws.com", "signin.aws"),
+        addresses=("aws.amazon.com", "amazonaws.com", "signin.aws"), region_words=AWS_REGION_WORDS,
     ),
     Service(
         "Amazon", "Amazon", ("amazon",), AMAZON_DOMAINS,

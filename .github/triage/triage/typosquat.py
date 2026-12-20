@@ -2,7 +2,7 @@ import re
 from dataclasses import dataclass
 
 from triage.domains import registrable, registrable_label, shared_platform, split_suffix
-from triage.services import AWS_REGION_WORDS, CNAME_TARGET_SUFFIXES, SERVICES, Service
+from triage.services import CNAME_TARGET_SUFFIXES, SERVICES, Service
 
 MIN_BRAND_LENGTH = 5
 MAX_JOINED_PIECES = 3
@@ -10,8 +10,8 @@ REGION_RE = re.compile(
     r"(?<![a-z0-9])(?:us|eu|ap|sa|ca|me|af|il|mx|cn)[._-]?(?:gov[._-]?)?"
     r"(?:northeast|northwest|southeast|southwest|north|south|east|west|central)[._-]?[1-9](?![a-z0-9])"
 )
-SERVICE_NAMES = frozenset(name for service in SERVICES for name in service.names)
-SERVICE_WORDS = frozenset(word for service in SERVICES for word in service.words) | AWS_REGION_WORDS
+SERVICE_NAMES = tuple(sorted({name for service in SERVICES for name in service.names}, key=lambda name: (-len(name), name)))
+SERVICE_WORDS = frozenset(word for service in SERVICES for word in service.words | service.region_words)
 
 
 @dataclass(frozen=True)
@@ -127,10 +127,8 @@ def _spelled_out(service: Service, host: _Host) -> str | None:
 
 
 def _region(service: Service, host: _Host, terms: dict[str, bool]) -> str | None:
-    if service.name != "AWS":
-        return None
     match = REGION_RE.search(host.name)
-    words = sorted(word for word in AWS_REGION_WORDS if word in terms)
+    words = sorted(word for word in service.region_words if word in terms)
     if match is None or not words:
         return None
     registered_from = host.name.rfind(".") + 1
