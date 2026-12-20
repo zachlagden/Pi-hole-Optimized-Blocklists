@@ -97,7 +97,7 @@ While you wait for a false positive to be fixed, you can allow the domain on you
 
 ## Sources
 
-The build reads 42 feeds from [`blocklists.conf`](blocklists.conf): 37 from the projects below and 5 that this project keeps in [`custom/`](custom). Every feed outside the NSFW lists also goes into `all_domains.txt`. Each source keeps its own licence.
+The build reads every feed in [`blocklists.conf`](blocklists.conf): the lists from the projects below, and the entries this project keeps in [`custom/`](custom). Every feed outside the NSFW lists also goes into `all_domains.txt`. Each source keeps its own licence.
 
 | List | Source | Feeds used | Licence |
 |------|--------|------------|---------|
@@ -109,14 +109,13 @@ The build reads 42 feeds from [`blocklists.conf`](blocklists.conf): 37 from the 
 | `advertising.txt` | [AdGuard CNAME trackers](https://github.com/AdguardTeam/cname-trackers) | CNAME-disguised ads | [MIT](https://github.com/AdguardTeam/cname-trackers/blob/master/LICENSE) |
 | `tracking.txt` | [HaGeZi DNS Blocklists](https://github.com/hagezi/dns-blocklists) | Native trackers: Amazon, Apple, Huawei, LG webOS, OPPO/Realme, Roku, Samsung, TikTok (extended), Vivo, Windows/Office, Xiaomi | [GPL-3.0](https://github.com/hagezi/dns-blocklists/blob/main/LICENSE) |
 | `tracking.txt` | [Frogeye](https://hostfiles.frogeye.fr) | Multi-party trackers | [MIT](https://git.frogeye.fr/geoffrey/eulaurarien/src/branch/master/LICENSE) |
-| `tracking.txt` | [Perflyst](https://github.com/Perflyst/PiHoleBlocklist) | Smart TV, Android tracking | [MIT](https://github.com/Perflyst/PiHoleBlocklist/blob/master/LICENSE) |
-| `malicious.txt` | [HaGeZi DNS Blocklists](https://github.com/hagezi/dns-blocklists) | Threat Intelligence Feeds, Fake, DynDNS | [GPL-3.0](https://github.com/hagezi/dns-blocklists/blob/main/LICENSE) |
+| `tracking.txt` | [Perflyst](https://github.com/Perflyst/PiHoleBlocklist) | Smart TV | [MIT](https://github.com/Perflyst/PiHoleBlocklist/blob/master/LICENSE) |
+| `malicious.txt` | [HaGeZi DNS Blocklists](https://github.com/hagezi/dns-blocklists) | Threat Intelligence Feeds, Fake | [GPL-3.0](https://github.com/hagezi/dns-blocklists/blob/main/LICENSE) |
 | `malicious.txt` | [Phishing Army](https://phishing.army) | Extended | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) |
 | `malicious.txt` | [Stalkerware indicators](https://github.com/AssoEchap/stalkerware-indicators) | Hosts | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `malicious.txt` | [DandelionSprout](https://github.com/DandelionSprout/adfilt) | Anti-Malware List | [Dandelicence](https://github.com/DandelionSprout/adfilt/blob/master/LICENSE.md) |
 | `malicious.txt` | [malware-filter](https://gitlab.com/malware-filter/phishing-filter) | Phishing filter | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | `malicious.txt` | [malware-filter](https://gitlab.com/malware-filter/urlhaus-filter) | URLhaus filter, online hosts | [MIT](https://github.com/curbengh/urlhaus-filter/blob/main/LICENSE) |
-| `malicious.txt` | [Spam404](https://github.com/Spam404/lists) | Main blacklist | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | `malicious.txt` | [ShadowWhisperer](https://github.com/ShadowWhisperer/BlockLists) | Scam, Malware | [Unlicense](https://github.com/ShadowWhisperer/BlockLists/blob/master/LICENSE) |
 | `suspicious.txt` | [UT1 blacklists](https://dsi.ut-capitole.fr/blacklists/) (via [Firebog](https://firebog.net)) | Cryptojacking | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | `suspicious.txt` | [KADhosts](https://github.com/PolishFiltersTeam/KADhosts) | KADhosts | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |

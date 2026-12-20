@@ -84,7 +84,7 @@ Do not handle a block request or a false positive by editing `custom/` or `white
 
 Hand edits in a pull request are still right for:
 
-- A change to the feeds in `blocklists.conf`. Bump that file's header and update the Sources table in `README.md`, and the feed counts above it, in the same pull request. The `lists` check downloads every feed the pull request adds.
+- A change to the feeds in `blocklists.conf`. Bump that file's header and update the Sources table in `README.md` in the same pull request. The `lists` check downloads every feed the pull request adds.
 - Removing or correcting an entry in `custom/*.txt` or `whitelist.txt`. The commands only add.
 - A whitelist entry that belongs in one of the named sections of `whitelist.txt` instead of REPORTED FALSE POSITIVES.
 - Anything that is not a list entry, such as the bot's code, the workflows, the issue forms and the docs.
