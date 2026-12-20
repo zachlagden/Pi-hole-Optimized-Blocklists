@@ -104,7 +104,7 @@ def collect(
         if item.error:
             fact = f"Published {item.name} could not be checked ({item.error}); whether it holds the host is unknown, not absent."
         elif item.found:
-            fact = f"Published {item.name}{built} contains " + ", ".join(sorted(item.found)) + "."
+            fact = f"Published {item.name}{built} contains " + ", ".join(item.described(name) for name in sorted(item.found)) + "."
         else:
             fact = f"Published {item.name}{built} does not contain {evidence.domain}."
         add(f"published.{index}", "bot_measurement", "published list download", fact)

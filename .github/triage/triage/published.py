@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 
 import httpx
 
+from triage.listparse import parent_domains
+
 PUBLISHED_URL = "https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/{name}"
 PUBLISHED_LISTS = ("all_domains.txt", "nsfw.txt")
 MAX_LIST_BYTES = 200_000_000
@@ -19,6 +21,13 @@ class PublishedList:
     found: set[str] = field(default_factory=set)
     built: str = ""
     error: str | None = None
+    wildcards: dict[str, str] = field(default_factory=dict)
+
+    def described(self, domain: str) -> str:
+        wildcard = self.wildcards.get(domain)
+        if wildcard is None:
+            return domain
+        return f"{domain} (as ||{wildcard}^)" if wildcard == domain else f"{domain} (under ||{wildcard}^)"
 
 
 @dataclass
@@ -36,14 +45,32 @@ class Published:
     def lists_with(self, domain: str) -> list[str]:
         return [item.name for item in self.lists if domain in item.found]
 
+    def covering(self, domain: str) -> dict[str, str]:
+        return {item.name: item.wildcards[domain] for item in self.lists if domain in item.found and domain in item.wildcards}
+
     def contains(self, domain: str) -> bool | None:
         if self.lists_with(domain):
             return True
         return None if self.failed or not self.lists else False
 
 
-def _needles(domains: set[str]) -> dict[bytes, str]:
-    return {b"\n0.0.0.0 " + domain.encode("ascii") + b"\n": domain for domain in domains if domain.isascii()}
+Needles = dict[bytes, list[tuple[str, str | None]]]
+
+
+def _needles(domains: set[str]) -> Needles:
+    needles: Needles = {}
+    for domain in sorted(domain for domain in domains if domain.isascii()):
+        needles.setdefault(b"\n0.0.0.0 " + domain.encode("ascii") + b"\n", []).append((domain, None))
+        for wildcard in [domain, *parent_domains(domain)]:
+            needles.setdefault(b"\n||" + wildcard.encode("ascii") + b"^\n", []).append((domain, wildcard))
+    return needles
+
+
+def _record(result: PublishedList, hits: list[tuple[str, str | None]]) -> None:
+    for domain, wildcard in hits:
+        result.found.add(domain)
+        if wildcard is not None:
+            result.wildcards.setdefault(domain, wildcard)
 
 
 def _scan(client: httpx.Client, name: str, domains: set[str], deadline: float, max_bytes: int) -> PublishedList:
@@ -69,11 +96,11 @@ def _scan(client: httpx.Client, name: str, domains: set[str], deadline: float, m
                     return result
                 data = (carry + chunk).replace(b"\r\n", b"\n")
                 for needle in [needle for needle in pending if needle in data]:
-                    result.found.add(pending.pop(needle))
+                    _record(result, pending.pop(needle))
                 carry = data[-keep:]
             tail = carry + b"\n"
             for needle in [needle for needle in pending if needle in tail]:
-                result.found.add(pending.pop(needle))
+                _record(result, pending.pop(needle))
     except httpx.HTTPError as error:
         result.error = type(error).__name__
     return result

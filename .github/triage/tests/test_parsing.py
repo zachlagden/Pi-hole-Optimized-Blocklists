@@ -21,7 +21,10 @@ def test_self_and_parents_stops_at_registrable():
 def test_extract_entry_matches_optimizer_rules():
     assert extract_entry("0.0.0.0 ads.example.com", True) == Entry("ads.example.com", False)
     assert extract_entry("||foo.com^", False) == Entry("foo.com", False)
-    assert extract_entry("||foo.com^$third-party", True) == Entry("foo.com", True)
+    assert extract_entry("||foo.com^$third-party", True) is None
+    assert extract_entry("||foo.com^$important", True) == Entry("foo.com", True, important=True)
+    assert extract_entry("||foo.com^$badfilter", True) is None
+    assert extract_entry("0.0.0.0 10.20.30.40", True) is None and extract_entry("||10.20.30.40^", True) is None
     assert extract_entry("*.bar.com", True) == Entry("bar.com", True)
     assert extract_entry("@@||foo.com^", True) is None
     assert extract_entry("ads.example.com # note", True) == Entry("ads.example.com", False)
