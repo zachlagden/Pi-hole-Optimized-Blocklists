@@ -93,7 +93,7 @@ The lists are built from these sources, configured in [`blocklists.conf`](blockl
 | Source | Lists used | Category | Licence |
 |--------|------------|----------|---------|
 | [HaGeZi DNS Blocklists](https://github.com/hagezi/dns-blocklists) | Pro | comprehensive | [GPL-3.0](https://github.com/hagezi/dns-blocklists/blob/main/LICENSE) |
-| | Threat Intelligence Feeds, Fake, DynDNS | malicious | |
+| | Threat Intelligence Feeds, Fake | malicious | |
 | | Pop-Up Ads | advertising | |
 | | Native trackers: Amazon, Apple, Huawei, LG webOS, OPPO/Realme, Roku, Samsung, TikTok (extended), Vivo, Windows/Office, Xiaomi | tracking | |
 | [OISD](https://oisd.nl) | Big | comprehensive | [GPL-3.0](https://github.com/sjhgvr/oisd/blob/main/LICENSE) |
@@ -104,13 +104,12 @@ The lists are built from these sources, configured in [`blocklists.conf`](blockl
 | [AdGuard DNS filter](https://github.com/AdguardTeam/AdGuardSDNSFilter) | DNS filter | advertising | [GPL-3.0](https://github.com/AdguardTeam/AdGuardSDNSFilter/blob/master/LICENSE) |
 | [AdGuard CNAME trackers](https://github.com/AdguardTeam/cname-trackers) | CNAME-disguised ads | advertising | [MIT](https://github.com/AdguardTeam/cname-trackers/blob/master/LICENSE) |
 | [Frogeye](https://hostfiles.frogeye.fr) | Multi-party trackers | tracking | [MIT](https://git.frogeye.fr/geoffrey/eulaurarien/src/branch/master/LICENSE) |
-| [Perflyst](https://github.com/Perflyst/PiHoleBlocklist) | Smart TV, Android tracking | tracking | [MIT](https://github.com/Perflyst/PiHoleBlocklist/blob/master/LICENSE) |
+| [Perflyst](https://github.com/Perflyst/PiHoleBlocklist) | Smart TV | tracking | [MIT](https://github.com/Perflyst/PiHoleBlocklist/blob/master/LICENSE) |
 | [Phishing Army](https://phishing.army) | Extended | malicious | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) |
 | [Stalkerware indicators](https://github.com/AssoEchap/stalkerware-indicators) | Hosts | malicious | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [DandelionSprout](https://github.com/DandelionSprout/adfilt) | Anti-Malware List | malicious | [Dandelicence](https://github.com/DandelionSprout/adfilt/blob/master/LICENSE.md) |
 | [malware-filter](https://gitlab.com/malware-filter/phishing-filter) | Phishing filter | malicious | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | [malware-filter](https://gitlab.com/malware-filter/urlhaus-filter) | URLhaus filter, online hosts | malicious | [MIT](https://github.com/curbengh/urlhaus-filter/blob/main/LICENSE) |
-| [Spam404](https://github.com/Spam404/lists) | Main blacklist | malicious | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | [ShadowWhisperer](https://github.com/ShadowWhisperer/BlockLists) | Scam, Malware | malicious | [Unlicense](https://github.com/ShadowWhisperer/BlockLists/blob/master/LICENSE) |
 | [UT1 blacklists](https://dsi.ut-capitole.fr/blacklists/) (via [Firebog](https://firebog.net)) | Cryptojacking | suspicious | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | [KADhosts](https://github.com/PolishFiltersTeam/KADhosts) | KADhosts | suspicious | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
