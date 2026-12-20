@@ -208,7 +208,9 @@ def test_block_request_for_a_host_blocked_through_a_cname_says_so_without_a_clos
 def test_failed_cname_lookup_is_reported_as_not_checked(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     item = reported_through_cname(monkeypatch, repo(tmp_path))
     item.cname, item.cname_coverage = Chain(PAGE_HOST, error="request budget exhausted"), []
-    assert "- CNAME chain: not checked (request budget exhausted)" in render.comment_markdown(item, [], None, None, [])
+    assert (
+        "- CNAME chain: not checked, because the bot had reached its limit of requests or time for this check"
+    ) in render.comment_markdown(item, [], None, None, [])
     fact = next(o.fact for o in observations.collect(item) if o.id == "cname.chain")
     assert fact == "CNAME chain not checked: request budget exhausted."
 
@@ -286,16 +288,22 @@ def test_gather_live_checks_example_pages_for_false_positive_reports_only(monkey
     assert asked == [TARGET] and len(allow.page_references) == 1 and block.page_references == []
 
 
-@pytest.mark.parametrize("response,error", [
-    (httpx.Response(503), "HTTP 503"),
-    (httpx.Response(200, headers={"content-type": "application/pdf"}, content=b"%PDF"), "not an HTML page"),
-    (httpx.Response(302, headers={"location": "http://127.0.0.1/admin"}), "unsafe or non-public destination"),
+@pytest.mark.parametrize("response,error,reason", [
+    (httpx.Response(503), "HTTP 503", "it answered HTTP 503"),
+    (httpx.Response(200, headers={"content-type": "application/pdf"}, content=b"%PDF"), "not an HTML page", "the address is not a web page"),
+    (httpx.Response(302, headers={"location": "http://127.0.0.1/admin"}), "unsafe or non-public destination",
+     "the host name gave no public address"),
 ])
-def test_unreadable_example_page_resolves_nothing(monkeypatch: pytest.MonkeyPatch, public_hosts: None, response: httpx.Response, error: str) -> None:
+def test_unreadable_example_page_resolves_nothing(
+    monkeypatch: pytest.MonkeyPatch, public_hosts: None, response: httpx.Response, error: str, reason: str,
+) -> None:
     calls = fake_page_network(monkeypatch, lambda request: response, {})
     pages = check_pages(issue_239(), TARGET)
     assert calls == [EXAMPLE_PAGE] and pages[0].error == error and pages[0].pointing == []
-    assert describe(pages[0], TARGET) == f"The reporter's example page {EXAMPLE_PAGE} could not be read ({error}), so its hostnames were not checked."
+    assert describe(pages[0], TARGET) == (
+        f"The reporter's example page {EXAMPLE_PAGE} could not be read, because {reason}, "
+        "so its hostnames were not checked."
+    )
 
 
 def test_page_without_a_pointing_host_says_so_and_notes_direct_references(monkeypatch: pytest.MonkeyPatch, public_hosts: None) -> None:

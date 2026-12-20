@@ -7,6 +7,7 @@ from urllib.parse import quote
 import httpx
 
 from triage.live import RequestBudget, bounded_get
+from triage.plain import request_problem
 
 CDX_URL = (
     "https://web.archive.org/cdx/search/cdx?url={domain}&output=json&fl=timestamp,statuscode"
@@ -50,11 +51,14 @@ def year_ranges(years: tuple[int, ...]) -> str:
 
 def describe(history: ArchiveHistory, registered: date | None) -> str:
     if history.error:
-        return f"Wayback Machine history of {history.domain} not checked: {history.error}."
+        return (
+            f"The Wayback Machine could not be checked for {history.domain}, because {request_problem(history.error)}. "
+            "Its archive history is unknown."
+        )
     years = history.years
     if not years:
-        return f"Wayback Machine holds no copy of {history.domain} that returned HTTP 200."
-    held = f"Wayback Machine holds copies of {history.domain} that returned HTTP 200"
+        return f"The Wayback Machine has no archived copy of {history.domain} that loaded."
+    held = f"The Wayback Machine has archived copies of {history.domain} that loaded"
     if len(years) == 1:
         text = f"{held}, all from {years[0]}."
     elif years[-1] - years[0] + 1 == len(years):
@@ -62,7 +66,7 @@ def describe(history: ArchiveHistory, registered: date | None) -> str:
     else:
         text = f"{held}, the first in {years[0]} and the last in {years[-1]} (years with a copy: {year_ranges(years)})."
     if gap := history.gap_before(registered):
-        text += f" It holds none from {gap[0]} to {gap[1]}, the years before the current registration began on {registered}."
+        text += f" It has none from {gap[0]} to {gap[1]}, the years before the current registration began on {registered}."
     return text
 
 

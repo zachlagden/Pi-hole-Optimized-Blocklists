@@ -45,7 +45,8 @@ def png() -> bytes:
 ])
 def test_questions_are_deterministic_minimal_redacted_requests(question: str) -> None:
     assert safe_questions([question]) == [SAFE_QUESTION]
-    assert "minimal, redacted" in SAFE_QUESTION
+    assert "Remove anything personal or confidential first" in SAFE_QUESTION
+    assert "do not buy anything or type in real details" in SAFE_QUESTION
     review = ai_review.Review(recommendation="needs_info", questions=[question])
     published = "\n".join(render._review_block(review))
     assert SAFE_QUESTION in published
@@ -65,7 +66,7 @@ def test_generated_replies_reject_sensitive_requests(monkeypatch: pytest.MonkeyP
     reply = ai_review.reporter_reply(reply_context(), "fictional-key")
     assert message not in reply
     assert "added to this project's allowlist" in reply
-    assert "scoped allowlist entry" in reply
+    assert "you can allow the same domain there in the meantime" in reply
 
 
 def test_generated_reply_ignores_even_benign_freeform_model_text(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -79,9 +80,9 @@ def test_generated_reply_ignores_even_benign_freeform_model_text(monkeypatch: py
 
 
 @pytest.mark.parametrize("scope,entry,words", [
-    ("exact", r"/^example\.com$/", "specified exact hosts only"),
-    ("subdomains", "*.example.com", "not the bare domains"),
-    ("domain", "example.com", "all their subdomains"),
+    ("exact", r"/^example\.com$/", "only the exact hosts named here"),
+    ("subdomains", "*.example.com", "not the domain itself"),
+    ("domain", "example.com", "each domain named here and all its subdomains"),
 ])
 def test_fixed_reporter_reply_preserves_scope_and_timing(scope: str, entry: str, words: str) -> None:
     context = reply_context() | {"scope": scope, "entries_written": [entry]}
@@ -92,14 +93,14 @@ def test_fixed_reporter_reply_preserves_scope_and_timing(scope: str, entry: str,
 def test_owner_reply_does_not_offer_a_local_workaround(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(ai_review, "_call_json", lambda *args, **kwargs: {"audience": "owner"})
     reply = ai_review.reporter_reply(reply_context(), "fictional-key")
-    assert "people accessing the covered hosts" in reply and "Pi-hole yourself" not in reply
+    assert "people who use these lists can reach the site again" in reply and "Pi-hole yourself" not in reply
 
 
 @pytest.mark.parametrize("audience", ["invented", None, ["visitor"]])
 def test_unrecognised_audience_is_neutral(monkeypatch: pytest.MonkeyPatch, audience: object) -> None:
     monkeypatch.setattr(ai_review, "_call_json", lambda *args, **kwargs: {"audience": audience})
     reply = ai_review.reporter_reply(reply_context(), "fictional-key")
-    assert "scope stated above" in reply and "Pi-hole yourself" not in reply
+    assert "Nothing else in the lists changed." in reply and "Pi-hole yourself" not in reply
 
 
 def test_reporter_api_failure_uses_a_neutral_fixed_reply(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -109,7 +110,7 @@ def test_reporter_api_failure_uses_a_neutral_fixed_reply(monkeypatch: pytest.Mon
     monkeypatch.setattr(ai_review, "_call_json", fail)
     failures: list[str] = []
     reply = ai_review.reporter_reply(reply_context(), "fictional-key", failures)
-    assert "scope stated above" in reply and "fictional failure" not in reply
+    assert "Nothing else in the lists changed." in reply and "fictional failure" not in reply
     assert failures == ["APIConnectionError: fictional failure"]
 
 
@@ -126,7 +127,7 @@ def test_long_fixed_reply_keeps_complete_scope_and_timing_without_midword_trunca
     context = reply_context() | {"domains": domains, "entries_written": domains}
     reply = ai_review.reporter_reply(context, "")
     assert len(reply) <= ai_review.REPLY_LIMIT and reply.endswith(".")
-    assert "all their subdomains" in reply and context["timing_sentence"] in reply
+    assert "all its subdomains" in reply and context["timing_sentence"] in reply
     assert "The requested entries" in reply
 
 
@@ -143,8 +144,8 @@ def test_unsupported_age_and_link_checks_do_not_become_public_facts() -> None:
         "suggested_entry": "||example.com^",
     }, observations)
     published = "\n".join(render._review_block(review))
-    assert "age 10 days as of 2031-04-11" in published
-    assert "Uninspected link/attachment" in published
+    assert "was registered on 2031-04-01, 10 days before this check" in published
+    assert "The bot did not open this link or attachment from the issue" in published
     assert "800" not in published and "confirmed" not in published
     assert review.recommendation == "needs_info" and review.confidence == "low"
     assert not review.suggested_entry
@@ -240,13 +241,13 @@ def test_collected_benign_title_substring_cannot_authorize_block_or_high_confide
     provider = next(observation for observation in observations if observation.id == "provider.0")
     assert provider.kind == "website_text" and not provider.supports and not provider.usable_target_content
     assert "Guide to suspected phishing" in provider.fact and "HTTP 200" in provider.fact
-    assert "https://example.com/guide" in provider.fact and "website-controlled heuristic" in provider.fact
+    assert "https://example.com/guide" in provider.fact and "The website writes its own title" in provider.fact
     assert "Cloudflare" not in provider.fact
     review = ai_review._parse({"recommendation": "block", "confidence": "high", "suggested_entry": "||example.com^",
                               "supporting_observation_ids": ["provider.0"], "reason_observation_ids": ["provider.0"]}, observations)
     assert review.recommendation == "needs_info" and review.confidence == "low" and not review.suggested_entry
     assert not signals.evidence_bar(item)[0]
-    heuristic = next(signal for signal in signals.collect(item, date(2031, 4, 11)) if "matched substring" in signal.text)
+    heuristic = next(signal for signal in signals.collect(item, date(2031, 4, 11)) if "reads like a hosting provider's phishing warning" in signal.text)
     assert heuristic.lean == signals.NOTE
 
 
@@ -373,10 +374,10 @@ def test_browser_output_distinguishes_403_and_google_referer_probe() -> None:
     item.fetches = [Fetch("google referral", "https://example.com", ["https://example.com"], 403)]
     item.capture = Capture(png(), "Acme page", "https://example.com/login", status=200, outcome="rendered")
     lines = "\n".join(render.live_lines(item))
-    assert "HTTP 403" in lines and "not a crawler" in lines
-    assert "insufficient usable HTTP probes" in lines
-    assert "Browser capture: rendered, HTTP 200" in lines
-    assert "independently" in lines and "offline" not in lines
+    assert "HTTP 403" in lines and "not as Google's crawler" in lines
+    assert "fewer than two requests got a page, so there is nothing to compare" in lines
+    assert "Browser capture: the page loaded (HTTP 200)." in lines
+    assert "separately from the page requests above" in lines and "offline" not in lines
     assert "all visitor types got the same site" not in lines
 
 
@@ -394,4 +395,4 @@ def test_zero_detections_are_neutral_at_recorded_scan_date() -> None:
     found = signals.collect(item, date(2031, 4, 11))
     scanner = next(signal for signal in found if "VirusTotal" in signal.text)
     assert scanner.lean == signals.NOTE
-    assert "2031-04-10" in scanner.text and "not proof of safety" in scanner.text
+    assert "2031-04-10" in scanner.text and "That is not proof the site is safe" in scanner.text

@@ -128,12 +128,21 @@ def test_gather_records_whether_the_tranco_lookup_gave_ranks(monkeypatch: pytest
     assert ranked.tranco_checked and ranked.tranco_rank == 4197 and not ranked.failures
 
 
-def test_block_request_names_the_host_and_category_and_keeps_the_corroboration_line() -> None:
+def test_block_request_names_the_host_and_category_and_keeps_the_block_support_line() -> None:
     item = allowed_but_published("block")
     report = render.comment_markdown(item, [], (False, "no automated multi-engine or threat-intel corroboration"), None, [])
     assert "- **Request:** block `shop.example` as advertising" in report
-    assert "**Automated block corroboration:** not met. no automated multi-engine or threat-intel corroboration" in report
-    assert report.index("**Automated block corroboration:**") < report.index("<details>")
+    assert (
+        "**Scanner and feed support for a block:** none. No scanner or threat feed supports a block. "
+        "A screenshot of a phishing page would still be enough."
+    ) in report
+    assert "corroboration" not in report and "veto" not in report
+    assert report.index("**Scanner and feed support for a block:**") < report.index("<details>")
+    supported = render.comment_markdown(item, [], (True, "2 reputable VirusTotal engines flag shop.example; listed by hagezi_tif_full"), None, [])
+    assert (
+        "**Scanner and feed support for a block:** yes. 2 reputable VirusTotal engines flag shop.example; "
+        "listed by hagezi_tif_full."
+    ) in supported
 
 
 def test_at_most_four_signals_decide_and_the_rest_are_kept_in_the_evidence() -> None:
@@ -177,7 +186,7 @@ def test_details_blocks_have_the_blank_lines_github_needs() -> None:
     item.failures = ["screenshot: browser time budget exhausted"]
     item.materials = [Material("corroboration", "https://docs.example/guide", "issue body", 200, text="Acme guide text", inspected=True, outcome="inspected")]
     history = ["2031-04-10: first triage, with no AI view.", "2031-04-11: re-run after a manual request, with no AI view."]
-    lines = render.comment_markdown(item, [], None, None, ["impact: low: advisory impact estimate"], history, TriageState().to_marker()).splitlines()
+    lines = render.comment_markdown(item, [], None, None, ["impact: low: the AI's estimate"], history, TriageState().to_marker()).splitlines()
     opens = [index for index, line in enumerate(lines) if line == "<details>"]
     closes = [index for index, line in enumerate(lines) if line == "</details>"]
     assert len(opens) == len(closes) == 3 and all(start < end for start, end in zip(opens, closes))
@@ -213,7 +222,7 @@ def test_a_feed_that_could_not_be_checked_counts_as_a_failed_check() -> None:
     item.failures = ["Tranco: fictional"]
     report = render.comment_markdown(item, [], None, None, [])
     assert "reputation and live site (2 checks failed)</summary>" in report
-    assert "Could not check: quiet_feed (HTTP 429)" in report
+    assert "Could not check: quiet_feed (it answered HTTP 429)" in report
 
 
 def test_scanner_line_only_cites_a_virustotal_lookup_the_report_has() -> None:
@@ -248,8 +257,8 @@ def test_history_and_labels_are_collapsed_and_a_single_run_shows_no_history() ->
     item = allowed_but_published()
     single = render.comment_markdown(item, [], None, None, [], ["2031-04-11: first triage, with no AI view."])
     assert "Triage history" not in single and "first triage" not in single
-    labelled = render.comment_markdown(item, [], None, None, ["impact: low: advisory impact estimate"], ["2031-04-11: first triage, with no AI view."])
-    assert "<summary>Labels set by the AI in this run</summary>" in labelled and "- impact: low: advisory impact estimate" in labelled
+    labelled = render.comment_markdown(item, [], None, None, ["impact: low: the AI's estimate"], ["2031-04-11: first triage, with no AI view."])
+    assert "<summary>Labels set by the AI in this run</summary>" in labelled and "- impact: low: the AI's estimate" in labelled
     both = render.comment_markdown(item, [], None, None, ["needs info: fictional"], ["2031-04-10: first triage, with no AI view.", "2031-04-11: re-run after a manual request, with no AI view."])
     assert both.index("<summary>Triage history (2 runs)</summary>") < both.index("- 2031-04-10: first triage") < both.index("#### Labels set by the AI")
 
@@ -267,7 +276,7 @@ def test_links_that_cannot_help_the_reader_are_left_out() -> None:
     assert "router.example" not in report and "shop.example/checkout" not in report and "non-public" not in report
     assert "<summary>Referenced materials (2 links)</summary>" in report
     assert "- `https://github.com/Acme/other/issues/24` (comment 10): not read, because it is an issue in another repository" in report
-    assert "- `https://docs.example/guide` (issue body): not read (response exceeds byte or time limit)" in report
+    assert "- `https://docs.example/guide` (issue body): not read, because the answer was larger or slower than the bot allows" in report
     facts = {observation.id: observation for observation in observations.collect(item, date(2031, 4, 11))}
     assert "router.example" in facts["material.0"].fact and facts["material.0"].public_fact() == ""
     assert facts["material.3"].public_fact() != ""

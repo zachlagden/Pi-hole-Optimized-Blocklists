@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import date
 
-from triage import live, screenshot
+from triage import live, plain, screenshot
 from triage.evidence import Evidence
 from triage.policy import FP_PRONE_SOURCES, IMITATION_MAX_AGE_DAYS, THREAT_INTEL_SOURCES
 from triage.signals import registered_on, reregistration
@@ -107,10 +107,6 @@ def pages_seen(evidence: Evidence) -> list[bool]:
     return seen
 
 
-def _days(count: int) -> str:
-    return "1 day" if count == 1 else f"{count} days"
-
-
 def imitation(evidence: Evidence, today: date, restricted: bool) -> Basis | None:
     request = evidence.request
     found = evidence.imitation
@@ -130,7 +126,7 @@ def imitation(evidence: Evidence, today: date, restricted: bool) -> Basis | None
     )
     grounds = (
         f"The name imitates {found.service}: {found.reason}. The domain was registered "
-        f"{_days((today - registered).days)} ago, and {shown}."
+        f"{plain.days((today - registered).days)} ago, and {shown}."
     )
     return Basis(
         IMITATION,

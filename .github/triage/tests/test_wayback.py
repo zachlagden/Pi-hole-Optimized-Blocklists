@@ -65,8 +65,8 @@ def test_real_fcheats_index_gives_years_and_the_gap_before_registration(monkeypa
     assert year_ranges(found.years) == "2010 to 2016, 2018, 2025 to 2026"
     assert found.gap_before(REGISTERED) == (2019, 2024)
     assert describe(found, REGISTERED) == (
-        "Wayback Machine holds copies of fcheats.com that returned HTTP 200, the first in 2010 and the last in 2026 "
-        "(years with a copy: 2010 to 2016, 2018, 2025 to 2026). It holds none from 2019 to 2024, the years before the "
+        "The Wayback Machine has archived copies of fcheats.com that loaded, the first in 2010 and the last in 2026 "
+        "(years with a copy: 2010 to 2016, 2018, 2025 to 2026). It has none from 2019 to 2024, the years before the "
         "current registration began on 2025-05-21."
     )
 
@@ -78,7 +78,7 @@ def test_gap_needs_three_empty_years_and_an_earlier_copy() -> None:
     assert FCHEATS.gap_before(date(2009, 1, 1)) is None
     assert FCHEATS.gap_before(None) is None
     assert ArchiveHistory("example.com").gap_before(REGISTERED) is None
-    assert "It holds none" not in describe(FCHEATS, date(2010, 1, 1))
+    assert "It has none" not in describe(FCHEATS, date(2010, 1, 1))
 
 
 def test_single_feed_listing_of_a_re_registered_domain_gets_a_pointer_signal() -> None:
@@ -110,15 +110,15 @@ def copies(*years: int) -> ArchiveHistory:
 
 
 @pytest.mark.parametrize("archive,registered,expected", [
-    (copies(2026), None, "Wayback Machine holds copies of shop.example that returned HTTP 200, all from 2026."),
-    (copies(2026, 2026), date(2026, 3, 20), "Wayback Machine holds copies of shop.example that returned HTTP 200, all from 2026."),
-    (copies(2024, 2025, 2026), None, "Wayback Machine holds copies of shop.example that returned HTTP 200 for every year from 2024 to 2026."),
+    (copies(2026), None, "The Wayback Machine has archived copies of shop.example that loaded, all from 2026."),
+    (copies(2026, 2026), date(2026, 3, 20), "The Wayback Machine has archived copies of shop.example that loaded, all from 2026."),
+    (copies(2024, 2025, 2026), None, "The Wayback Machine has archived copies of shop.example that loaded for every year from 2024 to 2026."),
     (copies(2016, 2017, 2021), None,
-     "Wayback Machine holds copies of shop.example that returned HTTP 200, the first in 2016 and the last in 2021 (years with a copy: 2016 to 2017, 2021)."),
+     "The Wayback Machine has archived copies of shop.example that loaded, the first in 2016 and the last in 2021 (years with a copy: 2016 to 2017, 2021)."),
     (copies(2012), date(2025, 5, 21),
-     "Wayback Machine holds copies of shop.example that returned HTTP 200, all from 2012. "
-     "It holds none from 2013 to 2024, the years before the current registration began on 2025-05-21."),
-    (copies(), None, "Wayback Machine holds no copy of shop.example that returned HTTP 200."),
+     "The Wayback Machine has archived copies of shop.example that loaded, all from 2012. "
+     "It has none from 2013 to 2024, the years before the current registration began on 2025-05-21."),
+    (copies(), None, "The Wayback Machine has no archived copy of shop.example that loaded."),
 ])
 def test_archive_sentence_never_names_one_year_as_first_and_last(archive: ArchiveHistory, registered: date | None, expected: str) -> None:
     sentence = describe(archive, registered)
@@ -132,25 +132,29 @@ def test_history_is_an_observation_and_a_reputation_line() -> None:
     assert observation.kind == "bot_measurement" and observation.source == "Wayback Machine capture index"
     assert observation.fact == describe(FCHEATS, REGISTERED) and observation.supports == ()
     report = render.comment_markdown(item, signals.collect(item, TODAY), None, None, [])
-    assert "- Wayback Machine holds copies of fcheats.com that returned HTTP 200, the first in 2010 and the last in 2026" in report
-    assert "It holds none from 2019 to 2024, the years before the current registration began on 2025-05-21" in report
+    assert "- The Wayback Machine has archived copies of fcheats.com that loaded, the first in 2010 and the last in 2026" in report
+    assert "It has none from 2019 to 2024, the years before the current registration began on 2025-05-21" in report
     assert "- Points to allow: fcheats.com was re-registered on 2025-05-21" in report
     assert "history.wayback" in ai_review.SYSTEM_PROMPT
 
 
-@pytest.mark.parametrize("response,error", [
-    (httpx.Response(503), "HTTP 503"),
-    (httpx.Response(200, text="<html>busy</html>"), "unreadable answer"),
-    (httpx.Response(200, json={"error": "busy"}), "unreadable answer"),
-    (httpx.Response(200, content=b"[" + b" " * wayback.MAX_CDX_BYTES + b"]"), "response exceeds byte limit"),
+@pytest.mark.parametrize("response,error,reason", [
+    (httpx.Response(503), "HTTP 503", "it answered HTTP 503"),
+    (httpx.Response(200, text="<html>busy</html>"), "unreadable answer", "the answer could not be read"),
+    (httpx.Response(200, json={"error": "busy"}), "unreadable answer", "the answer could not be read"),
+    (httpx.Response(200, content=b"[" + b" " * wayback.MAX_CDX_BYTES + b"]"), "response exceeds byte limit",
+     "the answer was larger or slower than the bot allows"),
 ])
-def test_failed_index_lookup_means_not_checked(monkeypatch: pytest.MonkeyPatch, response: httpx.Response, error: str) -> None:
+def test_failed_index_lookup_means_not_checked(
+    monkeypatch: pytest.MonkeyPatch, response: httpx.Response, error: str, reason: str,
+) -> None:
     fake_cdx(monkeypatch, lambda request: response)
     found = history("fcheats.com")
     assert found.error == error and found.captures == ()
     item = evidence(archive=found)
-    assert f"- Wayback Machine history of fcheats.com not checked: {error}" in render.comment_markdown(item, [], None, None, [])
-    assert next(o for o in observations.collect(item, TODAY) if o.id == "history.wayback").fact == f"Wayback Machine history of fcheats.com not checked: {error}."
+    sentence = f"The Wayback Machine could not be checked for fcheats.com, because {reason}. Its archive history is unknown."
+    assert f"- {sentence.rstrip('.')}" in render.comment_markdown(item, [], None, None, [])
+    assert next(o for o in observations.collect(item, TODAY) if o.id == "history.wayback").fact == sentence
 
 
 def test_slow_index_is_cut_off_by_the_time_budget(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -167,7 +171,7 @@ def test_empty_index_and_malformed_rows_are_handled(monkeypatch: pytest.MonkeyPa
     fake_cdx(monkeypatch, lambda request: httpx.Response(200, content=b""))
     empty = history("arcaleus.com")
     assert empty == ArchiveHistory("arcaleus.com")
-    assert describe(empty, None) == "Wayback Machine holds no copy of arcaleus.com that returned HTTP 200."
+    assert describe(empty, None) == "The Wayback Machine has no archived copy of arcaleus.com that loaded."
     rows = [["timestamp", "statuscode"], ["2018", "200"], [20180330091436, "200"], "junk", ["20180330091436", "200"]]
     fake_cdx(monkeypatch, lambda request: httpx.Response(200, json=rows))
     assert history("fcheats.com").captures == (date(2018, 3, 30),)

@@ -3,7 +3,7 @@ from urllib.parse import urlsplit
 from triage.evidence import Evidence
 from triage.live import NON_PUBLIC_DESTINATION, cloaking_outcome
 from triage.materials import Material
-from triage.observations import probe_name
+from triage.plain import capture_problem, capture_result, probe_label, request_problem
 from triage.page_hosts import describe as describe_page
 from triage.signals import registered_on
 from triage.text import code, safe
@@ -55,7 +55,7 @@ def cname_lines(evidence: Evidence) -> list[str]:
     if chain is None:
         return []
     if chain.error:
-        return [f"CNAME chain: not checked ({safe(chain.error, 80)})"]
+        return [f"CNAME chain: not checked, because {request_problem(chain.error)}"]
     if not chain.hops:
         return []
     return ["CNAME chain: " + " → ".join(f"`{name}`" for name in chain.names) + ". Pi-hole blocks a host when any name in its chain is blocked"]
@@ -80,7 +80,7 @@ def published_lines(evidence: Evidence) -> list[str]:
         elif checked:
             lines.append(f"Published lists{built}: `{domain}` is not in " + ", ".join(f"`{item.name}`" for item in checked))
     for item in published.failed:
-        lines.append(f"Published `{item.name}` could not be checked ({safe(item.error or '', 80)}), so whether it holds the domain is unknown")
+        lines.append(f"Published `{item.name}` could not be checked, because {request_problem(item.error or '')}, so whether it holds the domain is unknown")
     return lines
 
 
@@ -102,7 +102,7 @@ def virustotal_lines(evidence: Evidence) -> list[str]:
     lines = []
     for vt in evidence.virustotal:
         if vt.error:
-            lines.append(f"VirusTotal `{vt.domain}`: lookup failed ({safe(vt.error)})")
+            lines.append(f"VirusTotal `{vt.domain}`: the lookup failed, because {request_problem(vt.error)}")
         elif not vt.found:
             lines.append(f"VirusTotal `{vt.domain}`: no record")
         else:
@@ -140,22 +140,22 @@ def live_lines(evidence: Evidence) -> list[str]:
     lines = ["Resolves to: " + (", ".join(f"`{ip}`" for ip in evidence.addresses) or "nothing (no DNS answer)")]
     for fetch in evidence.fetches:
         if fetch.status is None:
-            lines.append(f"{probe_name(fetch.profile)}: failed ({safe(fetch.error or 'unknown')})")
+            lines.append(f"{probe_label(fetch.profile)}: no answer, because {request_problem(fetch.error or '')}")
             continue
         hops = " → ".join(f"`{safe(url, 120)}`" for url in fetch.chain)
-        lines.append(f"{probe_name(fetch.profile)}: HTTP {fetch.status}, title \"{safe(fetch.title, 100)}\", {fetch.size:,} bytes, via {hops}")
+        lines.append(f"{probe_label(fetch.profile)}: HTTP {fetch.status}, title \"{safe(fetch.title, 100)}\", {fetch.size:,} bytes, via {hops}")
     if evidence.fetches:
         comparison = cloaking_outcome(evidence.fetches)
         detail = {
-            "different": evidence.cloaking or "usable HTTP probes differed",
-            "matching": "no difference detected among usable HTTP probes; not a browser or crawler test",
-            "insufficient": "insufficient usable HTTP probes to compare; challenges, errors and empty pages are excluded",
+            "different": evidence.cloaking or "the requests that got a page got different pages",
+            "matching": "the requests that got a page all got the same one. This does not test what a search engine's crawler is shown",
+            "insufficient": "fewer than two requests got a page, so there is nothing to compare. Bot challenges, errors and empty pages do not count",
         }[comparison]
-        lines.append(f"HTTP probe comparison: {detail}")
+        lines.append(f"Page requests compared: {detail}")
     for fetch in evidence.quoted_fetches:
         start = safe(fetch.start or (fetch.chain[0] if fetch.chain else ""), 160)
         if fetch.status is None:
-            lines.append(f"Reported URL `{start}`: failed ({safe(fetch.error or 'unknown')})")
+            lines.append(f"Reported URL `{start}`: no answer, because {request_problem(fetch.error or '')}")
             continue
         hops = " → ".join(f"`{safe(url, 120)}`" for url in fetch.chain[1:]) or "no redirect"
         lines.append(f"Reported URL `{start}`: HTTP {fetch.status}, title \"{safe(fetch.title, 100)}\", {fetch.size:,} bytes, then {hops}")
@@ -167,10 +167,10 @@ def live_lines(evidence: Evidence) -> list[str]:
         capture = evidence.capture
         outcome = getattr(capture, "outcome", "") or ("failed" if capture.error else "captured")
         status = getattr(capture, "status", None)
-        result = f"HTTP {status}" if status is not None else "HTTP status unrecorded"
-        lines.append(f"Browser capture: {safe(str(outcome))}, {result}, final URL `{safe(capture.final_url, 160)}`. "
-                     + (f"Capture error: {safe(capture.error)}" if capture.error else
-                        "Browser content was captured independently of the HTTP probes."))
+        problem = capture_problem(capture.error) if capture.error else ""
+        note = f"{problem[:1].upper()}{problem[1:]}" if problem else "The bot's browser loaded this separately from the page requests above"
+        where = f" Final URL `{safe(capture.final_url, 160)}`." if capture.final_url else ""
+        lines.append(f"Browser capture: {capture_result(str(outcome), status)}.{where} {note}")
     return lines
 
 
@@ -211,7 +211,7 @@ def _finding(material: Material) -> str:
     if material.kind == "link":
         return "not read, because it is an issue in another repository"
     if material.error:
-        return f"not read ({safe(material.error, 120).rstrip('.')})"
+        return f"not read, because {request_problem(material.error)}"
     if not material.inspected:
         return "not read"
     if material.image:

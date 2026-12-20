@@ -47,10 +47,10 @@ def _reason(label: str, brand_label: str) -> str | None:
         return None
     limit = 1 if len(brand_label) < 10 else 2
     if abs(len(label) - len(brand_label)) <= limit and edit_distance(label, brand_label) <= limit:
-        return "one or two characters away"
+        return "it is one or two characters away"
     tokens = label.replace("_", "-").split("-")
     if brand_label in tokens and len(tokens) > 1:
-        return "brand name plus extra words"
+        return "it is that name with extra words"
     return None
 
 

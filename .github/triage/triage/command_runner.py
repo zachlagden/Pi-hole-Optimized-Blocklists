@@ -32,8 +32,8 @@ from triage.state import TriageState, parse_state
 
 CHANGE_ATTEMPTS = 4
 Scan = Callable[[list[Source], set[str]], list[SourceResult]]
-TIMING_NOW = "A rebuild was queued. Publication is pending verification of a successful build."
-TIMING_WEEKLY = "Publication is pending the next successful weekly rebuild (Sundays 00:00 UTC)."
+TIMING_NOW = "A build was started. The published lists change when it succeeds."
+TIMING_WEEKLY = "The published lists change at the next weekly build, on Sunday at 00:00 UTC, if that build succeeds."
 
 
 @dataclass
@@ -97,7 +97,7 @@ def run(number: int, comment_id: int, repo_root: Path, discord: Discord | None) 
         outcome = refuse(ops, number, comment_id, command.error) if command.error else handle(github, ops, issue, command, comment_id, repo_root, discord, actor, scan_sources)
     except Exception as error:
         print(json.dumps({"status": "failed", "stage": "merge result not recorded", "error_type": type(error).__name__}))
-        ops.comment(number, f"`/{command.action}` could not complete merge processing ({type(error).__name__}). The merge outcome was not confirmed; check related PRs before retrying.")
+        ops.comment(number, f"`/{command.action}` stopped with an error ({type(error).__name__}), and the bot does not know whether the change was merged. Check the pull requests for this issue before running the command again.")
         ops.react(comment_id, "confused")
         return 1
     print(json.dumps(asdict(outcome), sort_keys=True))
@@ -157,14 +157,14 @@ def handle(
         ops.react(comment_id, "rocket")
         return CommandOutcome("declined")
     if issue.get("state") != "open" and not command.domains:
-        return refuse(ops, number, comment_id, "This issue is closed. Name explicit domains in `/block` or `/allow`, or reopen it before using an implicit domain.")
+        return refuse(ops, number, comment_id, "This issue is closed. Name the domains in the command, such as `/block example.com`, or reopen the issue first.")
     state = parse_state((github.report(number) or {}).get("body"))
     request = from_issue(issue)
     domains = normalized_domains(command.domains or [d for d in (request.domain or (state.domain if state else None),) if d])
     if not domains:
-        return refuse(ops, number, comment_id, "There's no valid domain on this issue. Name one, e.g. `/block example.com`.")
+        return refuse(ops, number, comment_id, "There's no valid domain on this issue. Name one, such as `/block example.com`.")
     if len(domains) > MAX_DOMAINS:
-        return refuse(ops, number, comment_id, f"Use at most {MAX_DOMAINS} domains per command so publication can be tracked.")
+        return refuse(ops, number, comment_id, f"Use at most {MAX_DOMAINS} domains in one command, so the bot can confirm each one in the published lists.")
     merged: Merged | None = None
     try:
         with ops.lock():
@@ -174,7 +174,7 @@ def handle(
     except LintRefusal as refusal:
         return refuse(ops, number, comment_id, "Nothing changed, because the edit would fail the list checks:\n" + "\n".join(f"- `{p}`" for p in refusal.problems))
     except SkippedChange as error:
-        ops.comment(number, "No configuration change needed:\n" + "\n".join(f"- {skip}" for skip in error.skipped))
+        ops.comment(number, "No change was needed:\n" + "\n".join(f"- {skip}" for skip in error.skipped))
         ops.remove_label(number, "needs info")
         ops.react(comment_id, "rocket")
         return CommandOutcome("skipped", skipped=error.skipped)
@@ -194,7 +194,7 @@ def handle(
 
     pending = PendingChange(number, merged.pr, merged.pr_url, merged.merge_sha, command.action, merged.path, merged.domains, merged.entries, command.scope)
     timing = TIMING_WEEKLY
-    closing = f"Configuration merged in [#{merged.pr}]({merged.pr_url}) ({', '.join(f'`{entry}`' for entry in merged.entries)}). {timing}"
+    closing = f"Added in [#{merged.pr}]({merged.pr_url}): {', '.join(f'`{entry}`' for entry in merged.entries)}. {timing}"
     if command.action == "allow":
         closing = allow_reply.mention((actor or Actor("")).login, allow_reply.closing_line(merged.pr, merged.entries, command.scope, timing)) + f"\n\nMerged PR: {merged.pr_url}"
         notes: list[str] = []
@@ -210,7 +210,7 @@ def handle(
             merged.timing = TIMING_NOW
             stage("rebuild queued comment", lambda: ops.comment(number, f"Merged PR: {merged.pr_url}. {TIMING_NOW}"))
         else:
-            merged.timing = "Immediate rebuild was not queued. Publication remains pending a successful rebuild."
+            merged.timing = "A build could not be started now. The published lists change at the next build that succeeds."
     ai_failures: list[str] = []
     if command.action == "allow":
         context = allow_reply.reply_context(merged.domains, merged.entries, command.scope, merged.pr, merged.timing, request, state)
@@ -226,7 +226,7 @@ def handle(
         stage("Discord notification", lambda: discord.send(text, embed, ping=bool(ai_failures)))
     stage("success reaction", lambda: ops.react(comment_id, "rocket"))
     if merged.failures:
-        failure_body = f"Configuration was merged in [#{merged.pr}]({merged.pr_url}); publication is still pending. Failed stages: {', '.join(merged.failures)}."
+        failure_body = f"The change was merged in [#{merged.pr}]({merged.pr_url}) and is not in the published lists yet. These follow-up steps failed: {', '.join(merged.failures)}."
         if not tracked:
             failure_body += "\n\n" + pending.marker()
         stage("post-merge failure comment", lambda: ops.comment(number, failure_body))

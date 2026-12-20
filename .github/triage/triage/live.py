@@ -285,10 +285,10 @@ def cloaking_summary(fetches: list[Fetch]) -> str | None:
     hosts = {urlsplit(item.final_url).hostname for item in usable}
     titles = {item.title for item in usable}
     if len(hosts) > 1:
-        return "different visitors are sent to different final hosts: " + ", ".join(sorted(h or "" for h in hosts))
+        return "the bot's page requests ended on different hosts, " + ", ".join(sorted(h or "" for h in hosts))
     if len(titles) > 1:
-        return "different visitors get pages with different titles"
+        return "the bot's page requests got pages with different titles"
     sizes = [item.size for item in usable]
     if max(sizes) > 0 and (max(sizes) - min(sizes)) / max(sizes) > 0.5:
-        return "page size differs by more than half between visitor types"
+        return "the pages the bot's requests got differ in size by more than half"
     return None

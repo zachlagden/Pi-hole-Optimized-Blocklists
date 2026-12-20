@@ -175,7 +175,10 @@ def test_failed_checks_give_unknown_and_no_close_step(errors: dict[str, str], so
     assert verdict.build(item, found).next_step == ""
     assert "Suggested next step" not in render.comment_markdown(item, found, None, None, [])
     if errors:
-        assert "- Published `all_domains.txt` could not be checked (ReadTimeout), so whether it holds the domain is unknown" in render.comment_markdown(item, [], None, None, [])
+        assert (
+            "- Published `all_domains.txt` could not be checked, because the server did not answer in time, "
+            "so whether it holds the domain is unknown"
+        ) in render.comment_markdown(item, [], None, None, [])
 
 
 def test_block_request_for_a_published_host_reads_as_already_blocked() -> None:
