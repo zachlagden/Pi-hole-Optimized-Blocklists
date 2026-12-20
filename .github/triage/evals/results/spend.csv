@@ -103,3 +103,6 @@ when,run,calls,input_tokens,output_tokens,usd
 2026-12-20T20:38Z,main-endpoint-before-5,4,42867,3776,0.00617
 2026-12-20T20:38Z,main-endpoint-before-7,4,42867,3339,0.00596
 2026-12-20T20:38Z,main-endpoint-before-8,4,42867,3914,0.00624
+2026-12-20T21:09Z,main-before-wording,28,362746,20144,0.04635
+2026-12-20T21:10Z,wording-1,28,362669,21477,0.04701
+2026-12-20T21:10Z,wording-2,28,362669,20523,0.04653
