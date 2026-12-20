@@ -207,7 +207,6 @@ jobs:
       - name: Update README
         if: steps.buildcheck.outputs.run != 'true'
         env:
-          TOTAL_DOMAINS: ${{ steps.stats.outputs.total_domains }}
           TOTAL_DOMAINS_FMT: ${{ steps.stats.outputs.total_domains_formatted }}
           AD_DOMAINS: ${{ steps.stats.outputs.ad_domains }}
           TRACKING_DOMAINS: ${{ steps.stats.outputs.tracking_domains }}
@@ -218,10 +217,6 @@ jobs:
           NSFW_ABP_DOMAINS: ${{ steps.stats.outputs.nsfw_abp_domains }}
           UPDATE_DATE: ${{ steps.stats.outputs.update_date }}
         run: |
-          # Update badge
-          MILLION_FORMAT=$(echo "scale=1; $TOTAL_DOMAINS / 1000000" | bc | sed 's/^\./0./')
-          sed -i "s#https://img.shields.io/badge/domains-[0-9.]*M%2B-blue#https://img.shields.io/badge/domains-${MILLION_FORMAT}M%2B-blue#g" README.md
-
           # Update last updated date
           sed -i "s#\*\*Last updated\*\*:.*#**Last updated**: $UPDATE_DATE#g" README.md
 

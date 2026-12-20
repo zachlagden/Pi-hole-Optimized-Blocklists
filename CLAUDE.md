@@ -18,6 +18,7 @@ People open issues to ask for a host to be blocked or to report a false positive
 | `lists/` | Build output, stored as Git LFS pointers: `all_domains.txt`, `advertising.txt`, `tracking.txt`, `malicious.txt`, `suspicious.txt`, `comprehensive.txt`, `nsfw.txt` and `nsfw_abp.txt`. `all_domains.txt` leaves out the two NSFW lists |
 | `.github/triage/` | The bot, a uv project on Python 3.12: code in `triage/`, offline tests in `tests/`, the prompt evals in `evals/`, and `feed-stats.json`, which holds each feed's size at the last build |
 | `.github/optimizer-pin` | The optimizer version and SHA-256 the build downloads |
+| `.github/readme/` | The README's graphics. `build.py` draws the SVG files from `graphics.json` and rewrites the `<picture>` blocks in `README.md` |
 | `.github/ISSUE_TEMPLATE/` | The four issue forms: block a domain, false positive, bug and feature |
 
 The workflows in `.github/workflows/`:
@@ -142,6 +143,8 @@ Everything else uses the Actions `GITHUB_TOKEN`.
 ## Rules that bite
 
 - Never edit a file under `lists/`. The build overwrites them, a hand-edited LFS pointer breaks the download, and the `generated-lists` check fails any pull request that touches them.
+- The weekly build rewrites the counts in the list table of `README.md` and its `**Last updated**:` line with `sed` and `awk`. Keep each row in the form `| **[file.txt](url)** | Description | NUMBER |`. A test in `tests/test_workflows.py` runs that step against `README.md`.
+- Never edit an SVG file under `.github/readme/` by hand, and keep numbers that change out of the graphics. Change `graphics.json` or the drawing code, then run `uv run .github/readme/build.py` from the repository root.
 - Line 2 of `whitelist.txt` and of `blocklists.conf` is `# Last Updated: DD/MM/YYYY - <note>`. Bump it only in a change that edits that file. The note is the maintainer's voice, so write one short, factual statement of what changed. `/allow` writes it for `whitelist.txt`.
 - The bot's command pull requests are opened with `GITHUB_TOKEN`, so GitHub never starts their checks and each leaves a failed "PR checks" run with no jobs. That is expected. The command's own list checks are the gate.
 - The dependency pull request, on the branch `chore/uv-lock-upgrade`, is opened with `GH_PAT`, so its checks run. Merge it when `tests`, `lists` and `generated-lists` pass. Dependabot is set up only for GitHub Actions versions, because GitHub rejects its pull requests that change other files under `.github/`.

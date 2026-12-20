@@ -1,0 +1,83 @@
+{
+  "banner": {
+    "title": "Pi-hole Optimized Blocklists",
+    "statement": "Deduplicated blocklists for Pi-hole, rebuilt every week."
+  },
+  "pipeline": {
+    "title": "How the lists are built",
+    "sources": [
+      {
+        "title": "Public feeds",
+        "text": "Blocklists that other projects publish, named in `blocklists.conf`.",
+        "feeds": 5
+      },
+      {
+        "title": "Own entries",
+        "text": "Hosts this project blocks itself, kept in `custom/`.",
+        "feeds": 2
+      }
+    ],
+    "build": {
+      "label": "Weekly build",
+      "title": "Sundays, 00:00 UTC",
+      "steps": [
+        "Download every feed",
+        "Keep each domain once",
+        "Remove whitelisted hosts",
+        "Hold a build that looks broken"
+      ]
+    },
+    "lists": {
+      "title": "Published lists",
+      "text": "Committed to `lists/`."
+    },
+    "pihole": {
+      "title": "Your Pi-hole",
+      "text": "Downloads the lists at its next gravity update."
+    }
+  },
+  "lists": {
+    "title": "How the lists relate",
+    "combined": {
+      "file": "all_domains.txt",
+      "note": "These five lists, with each domain listed once",
+      "categories": [
+        {
+          "file": "advertising.txt",
+          "covers": "Advertising networks and ad servers"
+        },
+        {
+          "file": "tracking.txt",
+          "covers": "Analytics, telemetry and device trackers"
+        },
+        {
+          "file": "malicious.txt",
+          "covers": "Malware, phishing and scam hosts"
+        },
+        {
+          "file": "suspicious.txt",
+          "covers": "Cryptojacking and other suspect hosts"
+        }
+      ],
+      "general": {
+        "file": "comprehensive.txt",
+        "covers": "General-purpose lists that span all four categories"
+      }
+    },
+    "optin": {
+      "title": "Adult content",
+      "note": "Opt-in and never part of `all_domains.txt`. Add one of the two, not both.",
+      "joiner": "or",
+      "choices": [
+        {
+          "file": "nsfw.txt",
+          "covers": "Blocks each listed host"
+        },
+        {
+          "file": "nsfw_abp.txt",
+          "covers": "Blocks each listed domain and all of its subdomains"
+        }
+      ]
+    }
+  }
+}

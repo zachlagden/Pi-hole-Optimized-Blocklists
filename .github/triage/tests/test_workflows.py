@@ -454,6 +454,38 @@ def test_held_build_never_mutates_or_publishes_lists() -> None:
     assert "cmp" in unchanged["run"] and "nsfw_abp" in unchanged["run"]
 
 
+README_COUNTS = {
+    "all_domains.txt": ("TOTAL_DOMAINS_FMT", "9,000,001"),
+    "advertising.txt": ("AD_DOMAINS", "9,000,002"),
+    "tracking.txt": ("TRACKING_DOMAINS", "9,000,003"),
+    "malicious.txt": ("MALICIOUS_DOMAINS", "9,000,004"),
+    "suspicious.txt": ("SUSPICIOUS_DOMAINS", "9,000,005"),
+    "comprehensive.txt": ("COMPREHENSIVE_DOMAINS", "9,000,006"),
+    "nsfw.txt": ("NSFW_DOMAINS", "9,000,007"),
+    "nsfw_abp.txt": ("NSFW_ABP_DOMAINS", "9,000,008"),
+}
+
+
+def test_readme_update_step_rewrites_only_the_counts_and_the_date(tmp_path: Path) -> None:
+    step = named_step(workflow("update-blocklists.yml")["jobs"]["update-blocklists"], "Update README")
+    values = {variable: count for variable, count in README_COUNTS.values()} | {"UPDATE_DATE": "January 01, 2099"}
+    assert set(step["env"]) == set(values)
+    original = (REPO / "README.md").read_text()
+    (tmp_path / "README.md").write_text(original)
+    env = {"PATH": os.environ["PATH"], **values}
+    subprocess.run(["bash", "-e", "-c", step["run"]], cwd=tmp_path, env=env, check=True, capture_output=True)
+    updated = (tmp_path / "README.md").read_text()
+    assert [path.name for path in tmp_path.iterdir()] == ["README.md"]
+    assert len(updated.splitlines()) == len(original.splitlines())
+    changed = [new for old, new in zip(original.splitlines(), updated.splitlines()) if old != new]
+    expected_rows = {f"| **[{name}](": f" | {count} |" for name, (_, count) in README_COUNTS.items()}
+    rows = [line for line in changed if line.startswith("| **[")]
+    assert len(rows) == len(expected_rows)
+    for start, end in expected_rows.items():
+        assert sum(line.startswith(start) and line.endswith(end) for line in rows) == 1
+    assert [line for line in changed if line not in rows] == ["**Last updated**: January 01, 2099"]
+
+
 def test_publication_requires_successful_unheld_check_and_publish_path() -> None:
     job = workflow("update-blocklists.yml")["jobs"]["update-blocklists"]
     publication = named_step(job, "Verify publication")
