@@ -28,6 +28,7 @@ THREAT_INTEL_SOURCES = {
     "hagezi_tif_full",
     "hagezi_fake",
     "curbengh_phishing",
+    "curbengh_urlhaus",
     "dandelion_antimalware",
     "shadowwhisperer_malware",
     "shadowwhisperer_scam",
