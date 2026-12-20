@@ -12,7 +12,7 @@ from triage.repo_state import RepoMatch
 from triage.reputation import Registration, VirusTotal
 from triage.screenshot import Capture
 from triage.sources import SourceResult
-from triage.typosquat import Lookalike
+from triage.typosquat import Imitation, Lookalike
 from triage.wayback import ArchiveHistory
 
 
@@ -43,6 +43,7 @@ class Evidence:
     cloaking: str | None = None
     capture: Capture | None = None
     lookalikes: list[Lookalike] = field(default_factory=list)
+    imitation: Imitation | None = None
     reporter: Reporter | None = None
     failures: list[str] = field(default_factory=list)
     materials: list[Material] = field(default_factory=list)

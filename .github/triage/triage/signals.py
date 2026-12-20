@@ -137,6 +137,8 @@ def _site_signals(evidence: Evidence) -> list[Signal]:
         signals.append(Signal(NOTE, "Page script redirects to " + ", ".join(hops[:3]) + ". Check those hosts too"))
     if evidence.cloaking:
         signals.append(Signal(TOWARD_BLOCK, f"Possible cloaking: {evidence.cloaking}"))
+    if evidence.imitation:
+        signals.append(Signal(TOWARD_BLOCK, f"The name imitates {evidence.imitation.service}: {evidence.imitation.reason}"))
     for lookalike in evidence.lookalikes:
         signals.append(Signal(TOWARD_BLOCK, f"Looks like {lookalike.brand} (Tranco #{lookalike.rank:,}): {lookalike.reason}"))
     if evidence.fetches and all(fetch.status is None for fetch in evidence.fetches):
