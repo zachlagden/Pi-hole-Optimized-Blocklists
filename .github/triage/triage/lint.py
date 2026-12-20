@@ -6,6 +6,7 @@ from pathlib import Path
 
 import httpx
 
+from triage.demotion import regex_tails
 from triage.domains import hosted_platform, is_valid_domain, shared_platform
 from triage.listparse import extract_entry
 from triage.policy import PLATFORM_ALLOW_EXCEPTIONS
@@ -15,6 +16,10 @@ CATEGORIES = {"advertising", "tracking", "malicious", "suspicious", "nsfw", "com
 CUSTOM_CATEGORIES = CATEGORIES - {"comprehensive"}
 SOURCE_NAME_RE = re.compile(r"^[A-Za-z0-9_+-]+$")
 RUST_UNSUPPORTED_RE = re.compile(r"\(\?<?[=!]|\\[1-9]")
+OPEN_ENDED = (
+    "The optimizer then protects only the hosts a feed lists from a wildcard rule above them, or demotes every wildcard "
+    "the pattern could reach"
+)
 
 
 @dataclass(frozen=True)
@@ -92,9 +97,13 @@ def _whitelist_problem(line: str) -> str | None:
             re.compile(pattern)
         except re.error as error:
             return f"invalid regex ({error}): {line}"
+        if regex_tails(pattern) is None:
+            return f"{line} does not end with a fixed domain and $. {OPEN_ENDED}; end it with one, as in /(\\.|^)example\\.com$/"
         return None
     if "*" in line:
-        platform = hosted_platform(line[2:]) if line.startswith("*.") else None
+        if not line.startswith("*.") or "*" in line[2:]:
+            return f"{line} is not of the form *.domain. {OPEN_ENDED}; use *.domain, or a regex that ends with a fixed domain and $"
+        platform = hosted_platform(line[2:])
         if platform and line[2:] not in PLATFORM_ALLOW_EXCEPTIONS:
             return f"{line} allows every customer site on {platform}; allow the specific host instead"
         return None

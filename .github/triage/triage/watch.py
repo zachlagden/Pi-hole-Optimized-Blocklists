@@ -7,7 +7,7 @@ from triage.commands import SECTION_RULE, exact_regex_host
 from triage.domains import clean_domain
 from triage.github_api import GitHub
 from triage.issue_form import from_issue
-from triage.listparse import extract_entry
+from triage.listparse import extract_entry, parent_domains
 from triage.policy import MIN_REPUTABLE_VT_HITS, RAISE_REPUTABLE_HITS, SCORECARD_ALERT
 from triage.reputation import virustotal
 from triage.sources import load_sources, scan_sources
@@ -114,9 +114,10 @@ def reports_per_feed(reports: dict[str, str], listed: dict[str, set[str]]) -> li
 
 def scorecard(repo_root: Path) -> Finding:
     reports = reported_false_positives(repo_root)
+    targets = set(reports) | {parent for domain in reports for parent in parent_domains(domain)}
     listed = {
-        result.source.name: {entry.domain for entry in result.entries}
-        for result in scan_sources(load_sources(repo_root), set(reports))
+        result.source.name: {domain for domain in reports if result.blocks(domain)}
+        for result in scan_sources(load_sources(repo_root), targets)
     }
     ranked = reports_per_feed(reports, listed)
     alerts = [name for name, count in ranked if count >= SCORECARD_ALERT]

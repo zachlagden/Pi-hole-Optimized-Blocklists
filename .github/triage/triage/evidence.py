@@ -24,6 +24,7 @@ class Evidence:
     platform: str | None = None
     custom: list[RepoMatch] = field(default_factory=list)
     whitelist: list[RepoMatch] = field(default_factory=list)
+    overridden: dict[str, str] = field(default_factory=dict)
     sources: list[SourceResult] = field(default_factory=list)
     coverage: Coverage | None = None
     apex_coverage: Coverage | None = None

@@ -1,5 +1,5 @@
 # Zach's Lists - Default Whitelist
-# Last Updated: 18/12/2026 - Allowlisted edhrec-cloudflare.com (#239)
+# Last Updated: 20/12/2026 - Anchored the Reddit thumbnails regex with $
 #
 # A bare entry also allows every subdomain. For a shared hosting platform (GitHub Pages, S3,
 # Cloud Storage, CDN edge hostnames) that would unblock every customer site on it, including
@@ -1048,7 +1048,7 @@ edhrec-cloudflare.com
 /^((alt)[0-9](-))?mtalk\.google\.com$/
 
 # Reddit thumbnails
-/[a-z]\.thumbs\.redditmedia\.com/
+/[a-z]\.thumbs\.redditmedia\.com$/
 
 # Reddit domains
 /(\.|^)redd\.it$/

@@ -13,7 +13,7 @@ People open issues to ask for a host to be blocked or to report a false positive
 | Path | What it holds |
 |---|---|
 | `blocklists.conf` | The upstream feeds, one `url\|name\|category` line each, with `\|abp` on feeds in Adblock format |
-| `whitelist.txt` | Hosts the build removes from every list. A bare domain also allows its subdomains, `*.domain` allows only the subdomains, and `/regex/` is a regular expression |
+| `whitelist.txt` | Hosts the build removes from every list. A bare domain also allows its subdomains, `*.domain` allows only the subdomains, and `/regex/` is a regular expression that must end with a fixed domain and `$` |
 | `custom/<category>.txt` | Hosts this project blocks itself, in `malicious`, `advertising`, `tracking`, `suspicious` and `nsfw`. `blocklists.conf` names these five files as feeds |
 | `lists/` | Build output, stored as Git LFS pointers: `all_domains.txt`, `advertising.txt`, `tracking.txt`, `malicious.txt`, `suspicious.txt`, `comprehensive.txt`, `nsfw.txt` and `nsfw_abp.txt`. `all_domains.txt` leaves out the two NSFW lists |
 | `.github/triage/` | The bot, a uv project on Python 3.12: code in `triage/`, offline tests in `tests/`, the prompt evals in `evals/`, and `feed-stats.json`, which holds each feed's size at the last build |
@@ -43,6 +43,7 @@ Where the bot's code is, under `.github/triage/triage/`:
 | `verdict.py`, `render.py`, `report_sections.py` | The report comment |
 | `commands.py`, `command_runner.py`, `repo_ops.py` | The maintainer's commands |
 | `buildcheck.py`, `fp_review.py`, `publication.py` | The weekly build's checks |
+| `listparse.py`, `sources.py`, `demotion.py`, `coverage.py`, `published.py` | Read feed lines, whitelist entries and published lists by the optimizer's rules, wildcards and whitelist demotion included |
 | `titles.py`, `lint.py`, `policy.py` | Issue titles, the list checks, and the feeds, engines and thresholds the rules use |
 | `typosquat.py`, `services.py` | The look-alike check, and the services and their domains it knows |
 
@@ -50,7 +51,7 @@ Where the bot's code is, under `.github/triage/triage/`:
 
 1. It downloads the optimizer release named in `.github/optimizer-pin` and stops if the SHA-256 differs. A new optimizer release changes nothing here until a pull request bumps both lines of that file.
 2. It runs the optimizer on `blocklists.conf` and `whitelist.txt`. The five `custom/` feeds are read at the commit the build checked out.
-3. It runs `python -m triage buildcheck`, which compares each feed with `feed-stats.json`, measures how much `all_domains.txt` changed, and looks for popular sites (Tranco top 100,000) that are newly blocked. Claude Haiku 5.5 reviews up to 15 of those that only one feed lists. The step sends a Discord summary, and pings when something needs attention.
+3. It runs `python -m triage buildcheck`, which compares each feed with `feed-stats.json`, measures how much `all_domains.txt` changed, and looks for popular sites (Tranco top 100,000) that are newly blocked, by their own entry or by a wildcard on a parent domain. Claude Haiku 5.5 reviews up to 15 of those that only one feed lists. The step also counts the popular domains that widened from an exact entry to a wildcard and names the ten highest ranked. It sends a Discord summary, and pings when something needs attention. Widening alone does not ping.
 4. If the build is not held, it copies the changed files into `lists/`, updates the statistics in `README.md`, and pushes one commit with `GH_PAT`. The commit includes the new `feed-stats.json`.
 5. After the push, `python -m triage.publication` checks that each change a command merged is in the published lists, and edits the bot's comment on that issue to say so.
 
@@ -80,6 +81,15 @@ The domain defaults to the one the bot reviewed. A closed issue needs the domain
 Text on the lines after the command is the closing message. For `/allow` it becomes the reply to the reporter. Its first paragraph also becomes the comment above the new entry in the file, so write it as a short factual note about the host.
 
 `/block` and `/allow` open a pull request, merge it at once and delete the branch. Before that they run the list checks on the edited file and refuse an edit that adds a problem. They also refuse a shared platform or a host that serves many users by path, a block that conflicts with `whitelist.txt`, and an `/allow` without `exact` on a hosting platform such as `github.io`. A refusal is a comment on the issue and changes nothing.
+
+## Wildcards and the whitelist
+
+A `||domain^` entry blocks the domain and every subdomain, and Pi-hole has no exception syntax, so the optimizer never publishes a wildcard that covers a host `whitelist.txt` allows. It publishes that wildcard as an exact entry on its own domain instead. This is demotion. The hostnames under it that a feed lists stay blocked as exact entries unless the whitelist allows them, and its other subdomains are no longer blocked. The bot follows the same rules:
+
+- An `/allow` for a host under a wildcard works through demotion. The command's closing comment names each wildcard rule in a feed or custom list that the entry demotes, and says that the rule's unlisted subdomains lose their block.
+- A wildcard `/block` on a domain with a whitelisted host under it is refused, because the build would publish it as an exact entry. `/block exact` is accepted.
+- The report's listing status and "would be in" line treat a demoted wildcard as an exact entry, and the published-list check finds a host that a published `||parent^` line covers.
+- A regex in `whitelist.txt` must end with a fixed domain and `$`, and a `*` entry must be `*.domain`. `triage lint` fails any other pattern, because the optimizer protects the hosts such a pattern allows from a wildcard only where a feed lists them.
 
 Do not handle a block request or a false positive by editing `custom/` or `whitelist.txt` in a branch. The command writes the entry, the note, the issue reference and the reporter's reply, and records the change so the next build can confirm it.
 

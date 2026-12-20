@@ -179,3 +179,34 @@ def test_reports_require_actual_actions_bot_and_keep_human_markers() -> None:
     github.upsert_report(7, MARKER + "updated")
     assert ("PATCH", "/repos/Acme/example/issues/comments/3") in calls
     assert not any(method == "DELETE" for method, _ in calls)
+
+
+def test_block_is_not_covered_by_a_custom_wildcard_the_whitelist_demotes() -> None:
+    from triage.commands import Command, plan_domains
+    files = {"whitelist.txt": "cws.conviva.com\n", "custom/tracking.txt": "||conviva.com^\n||appsflyersdk.com^\n"}
+    plan = plan_domains(Command("block", exact=True), ["player.conviva.com", "events.appsflyersdk.com", "conviva.com"], files)
+    assert plan.domains == ["player.conviva.com"] and plan.problems == []
+    assert plan.skipped == ["`events.appsflyersdk.com`: already covered in the requested scope", "`conviva.com`: already covered in the requested scope"]
+
+
+def test_block_conflict_says_what_the_build_would_publish() -> None:
+    from triage.commands import Command, plan_domains
+    files = {"whitelist.txt": "cws.conviva.com\n*.wild.example\n/^only\\.host\\.example$/\nallowed.example\n"}
+    wide = plan_domains(Command("block"), ["conviva.com", "wild.example", "host.example", "allowed.example", "sub.allowed.example"], files)
+    assert len(wide.problems) == 5
+    assert wide.problems[0] == (
+        "`conviva.com` conflicts with `whitelist.txt`, which allows a host under it through `cws.conviva.com`, so the build "
+        "would publish `||conviva.com^` as an exact entry that blocks `conviva.com` only; use `/block exact`, or remove that "
+        "allowance first"
+    )
+    assert "through `*.wild.example`" in wide.problems[1] and "through `/^only\\.host\\.example$/`" in wide.problems[2]
+    assert wide.problems[3] == (
+        "`allowed.example` conflicts with `whitelist.txt`, which allows it through `allowed.example`, so the build would "
+        "leave the entry out; remove that allowance first"
+    )
+    exact = plan_domains(Command("block", exact=True), ["conviva.com", "wild.example", "host.example", "x.wild.example"], files)
+    assert exact.domains == ["conviva.com", "wild.example", "host.example", "x.wild.example"]
+    assert exact.problems == [
+        "`x.wild.example` conflicts with `whitelist.txt`, which allows it through `*.wild.example`, so the build would leave "
+        "the entry out; remove that allowance first"
+    ]

@@ -203,7 +203,7 @@ def test_scorecard_and_weekly_summary_share_one_count(tmp_path: Path, monkeypatc
     repo, base = sample_repo(tmp_path / "repo"), sample_feeds(tmp_path / "base")
 
     def scan(sources: list[Source], targets: set[str]) -> list[SourceResult]:
-        assert targets == {"shop.example", "one.storage.example", "two.storage.example", "uni.example", "news.example"}
+        assert targets == {"shop.example", "one.storage.example", "two.storage.example", "storage.example", "uni.example", "news.example"}
         return [
             SourceResult(source, [Entry(domain, False) for domain in sorted(buildcheck.domains_in(base / source.category / f"{source.name}.txt", targets))])
             for source in sources

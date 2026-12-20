@@ -1,7 +1,6 @@
 from urllib.parse import urlsplit
 
 from triage.evidence import Evidence
-from triage.listparse import entry_blocks
 from triage.live import NON_PUBLIC_DESTINATION, cloaking_outcome
 from triage.materials import Material
 from triage.observations import probe_name
@@ -43,6 +42,11 @@ def coverage_lines(evidence: Evidence) -> list[str]:
         suffix = " (whitelisted, so removed at build)" if coverage.whitelisted and any(coverage.by_list.values()) else ""
         label = "CNAME target " if coverage.domain in hops else ""
         lines.append(f"Next build, from today's feeds and custom lists: {label}`{coverage.domain}` would be in {lists}{suffix}")
+    for wildcard, entry in evidence.overridden.items():
+        lines.append(
+            f"Next build: `||{wildcard}^` would not cover `{evidence.domain}`, because `whitelist.txt` has `{safe(entry, 120)}` "
+            "and the build keeps a wildcard from covering a host the whitelist allows"
+        )
     return lines
 
 
@@ -65,7 +69,12 @@ def published_lines(evidence: Evidence) -> list[str]:
     built = f" (built {published.built})" if published.built else ""
     lines = []
     for domain in dict.fromkeys([evidence.domain, evidence.apex, *evidence.cname_hops]):
-        found = ", ".join(f"`{name}`" for name in published.lists_with(domain))
+        covering = published.covering(domain)
+        found = ", ".join(
+            f"`{name}` (as `||{domain}^`)" if covering.get(name) == domain else
+            f"`{name}` (under `||{covering[name]}^`)" if name in covering else f"`{name}`"
+            for name in published.lists_with(domain)
+        )
         if found:
             lines.append(f"Published lists{built}: `{domain}` is in {found}")
         elif checked:
@@ -80,9 +89,10 @@ def source_rows(evidence: Evidence) -> list[str]:
     for result in evidence.listing_sources:
         for entry in result.entries:
             form = f"`||{entry.domain}^` (with subdomains)" if entry.subdomains else f"`{entry.domain}`"
-            hop = next((hop for hop in evidence.cname_hops if entry_blocks(entry, hop)), None)
+            hop = next((hop for hop in evidence.cname_hops if result.entry_blocks(entry, hop)), None)
+            alone = "covers no subdomain, because of the whitelist" if entry.domain in result.overridden else "blocks that host only"
             effect = "blocks it" if result.blocks(evidence.domain) else (
-                f"blocks CNAME target `{hop}`, so Pi-hole blocks it" if hop else "blocks that host only"
+                f"blocks CNAME target `{hop}`, so Pi-hole blocks it" if hop else alone
             )
             rows.append(f"| {result.source.name} | {result.source.category} | {form} | {effect} |")
     return rows

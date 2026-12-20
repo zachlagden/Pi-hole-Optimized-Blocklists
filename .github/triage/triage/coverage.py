@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from triage.demotion import custom_wildcard
 from triage.repo_state import RepoMatch
 from triage.sources import SourceResult
 
@@ -48,3 +49,15 @@ def build_coverage(
         for name in output_lists_for(category):
             by_list.setdefault(name, []).append(f"custom_{category}")
     return Coverage(domain, by_list, whitelisted=bool(whitelist))
+
+
+def custom_wildcards(matches: list[RepoMatch]) -> set[str]:
+    return {wildcard for match in matches if (wildcard := custom_wildcard(match))}
+
+
+def overridden_above(domain: str, overridden: dict[str, str]) -> dict[str, str]:
+    return {wildcard: entry for wildcard, entry in sorted(overridden.items()) if domain.endswith("." + wildcard)}
+
+
+def active_custom_matches(matches: list[RepoMatch], overridden: dict[str, str]) -> list[RepoMatch]:
+    return [match for match in matches if custom_wildcard(match) not in overridden]
