@@ -35,6 +35,7 @@ REQUEST_PROBLEMS = (
     ("request budget exhausted", "the bot had reached its limit of requests or time for this check"),
     ("encoded response", "the server sent a compressed answer, which the bot does not accept"),
     ("exceeds byte", "the answer was larger or slower than the bot allows"),
+    ("exceeds time limit", "the download took longer than the bot allows"),
     ("too many redirects", "the address redirected too many times"),
     ("attachment response is not an image", "the attachment is not an image"),
     ("image validation failed", "the image could not be read"),
@@ -105,6 +106,10 @@ def request_problem(error: str) -> str:
     if status:
         return f"it answered HTTP {status.group(1)}"
     return "the request failed"
+
+
+def download_failure(name: str, error: str) -> str:
+    return f"The published list {name} could not be downloaded, because {request_problem(error)}"
 
 
 def capture_result(outcome: str, status: int | None) -> str:

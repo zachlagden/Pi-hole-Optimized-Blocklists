@@ -1,11 +1,15 @@
 from datetime import date
 from types import SimpleNamespace
 
+import pytest
+
 from triage.evidence import Evidence
 from triage.issue_form import IssueRequest
 from triage.live import Fetch
 from triage.observations import collect, model_text
-from triage.repo_state import RepoMatch
+from triage.published import Published, PublishedList
+from triage.report_sections import repo_lines
+from triage.repo_state import RepoMatch, block_reach, custom_matches_text
 from triage.reputation import Registration
 from triage.screenshot import Capture
 
@@ -81,10 +85,61 @@ def test_repository_matches_name_the_file_the_line_and_the_entry() -> None:
     item.whitelist = [RepoMatch("whitelist.txt", 1027, "shop.example", "exact")]
     item.custom = [RepoMatch("custom/malicious.txt", 12, "||example.com^", "subdomain of example.com")]
     facts = {observation.id: observation for observation in collect(item)}
-    assert facts["repo.allow.0"].fact == "Already allowed by whitelist.txt line 1027: shop.example (exact)."
-    assert facts["repo.block.0"].fact == "Already blocked by custom/malicious.txt line 12: ||example.com^ (subdomain of example.com)."
-    assert facts["repo.allow.0"].public_fact() == "Already allowed by whitelist.txt line 1027: shop.example (exact)."
+    assert facts["repo.allow.0"].fact == "Already allowed by whitelist.txt line 1027: `shop.example` (exact)."
+    assert facts["repo.block.0"].fact == "Already blocked by custom/malicious.txt line 12: `||example.com^` (subdomain of example.com)."
+    assert facts["repo.allow.0"].public_fact() == "Already allowed by whitelist.txt line 1027: `shop.example` (exact)."
     assert "Already allowed by shop.example at line" not in facts["repo.allow.0"].fact
+
+
+@pytest.mark.parametrize("line,how,shown", [
+    ("||example.com^", "exact", "`||example.com^` (this host and its subdomains)"),
+    ("example.com", "exact", "`example.com` (this host only)"),
+    ("||example.com^", "parent example.com with subdomains", "`||example.com^` (parent example.com with subdomains)"),
+])
+def test_a_custom_entry_is_published_exactly_and_a_wildcard_is_not_called_exact(line: str, how: str, shown: str) -> None:
+    item = evidence()
+    item.custom = [RepoMatch("custom/malicious.txt", 224, line, how)]
+    found = next(observation for observation in collect(item) if observation.id == "repo.block.0")
+    sentence = f"Already blocked by custom/malicious.txt line 224: {shown}."
+    assert found.fact == sentence and found.public_fact() == sentence
+    assert f"- Already in `custom/malicious.txt` line 224: {shown}" in "\n".join(f"- {text}" for text in repo_lines(item))
+
+
+def test_custom_matches_from_a_file_get_the_reach_of_their_entry() -> None:
+    files = {"custom/malicious.txt": "||shop.example^\nlogin.shop.example\n"}
+    reach = {
+        (domain, match.entry): block_reach(match)
+        for domain in ("shop.example", "login.shop.example") for match in custom_matches_text(files, domain)
+    }
+    assert reach == {
+        ("shop.example", "||shop.example^"): "this host and its subdomains",
+        ("login.shop.example", "||shop.example^"): "parent shop.example with subdomains",
+        ("login.shop.example", "login.shop.example"): "this host only",
+    }
+
+
+def test_a_whitelist_pattern_is_published_with_its_pipes_and_brackets() -> None:
+    item = evidence()
+    pattern = r"/^(www|m)\.[a-z0-9-]+\.example\.com$/"
+    item.whitelist = [RepoMatch("whitelist.txt", 40, pattern, "pattern")]
+    found = next(observation for observation in collect(item) if observation.id == "repo.allow.0")
+    assert found.public_fact() == f"Already allowed by whitelist.txt line 40: `{pattern}` (pattern)."
+
+
+def test_a_published_wildcard_is_named_exactly_in_the_public_fact() -> None:
+    item = evidence()
+    item.published = Published([PublishedList("all_domains.txt", {"example.com"}, "2026-12-13", None, {"example.com": "example.com"})])
+    found = next(observation for observation in collect(item) if observation.id == "published.0")
+    assert found.public_fact() == "Published all_domains.txt (built 2026-12-13) contains example.com (as `||example.com^`)."
+
+
+def test_only_the_bots_own_measurements_keep_an_entry_code_span() -> None:
+    item = evidence()
+    item.request.evidence = "The entry `||example.com^` is wrong and `/<b>x/` is not an entry."
+    claims = [observation.public_fact() for observation in collect(item) if observation.kind == "reporter_claim"]
+    quoted = next(claim for claim in claims if "example.com^" in claim)
+    assert quoted.endswith("The entry example.com^ is wrong and /bx/ is not an entry.")
+    assert not any(set("`|<>") & set(claim) for claim in claims)
 
 
 def test_age_is_computed_in_python_and_future_date_is_not_negative_age() -> None:

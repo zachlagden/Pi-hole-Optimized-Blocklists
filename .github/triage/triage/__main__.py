@@ -61,6 +61,8 @@ def gather_repo_and_sources(evidence: Evidence, repo_root: Path) -> None:
         build_coverage(hop, evidence.sources, custom[hop], whitelist_matches(repo_root, hop)) for hop in hops
     ]
     evidence.published = attempt(evidence, "published lists", lambda: published.search_published({domain, apex, *hops}), None)
+    for item in evidence.published.failed if evidence.published else []:
+        print(f"::warning::published list {item.name} could not be checked: {item.error}", file=sys.stderr)
 
 
 def gather_reputation(evidence: Evidence, vt_key: str | None) -> None:

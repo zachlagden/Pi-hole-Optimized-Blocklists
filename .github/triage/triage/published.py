@@ -27,7 +27,7 @@ class PublishedList:
         wildcard = self.wildcards.get(domain)
         if wildcard is None:
             return domain
-        return f"{domain} (as ||{wildcard}^)" if wildcard == domain else f"{domain} (under ||{wildcard}^)"
+        return f"{domain} (as `||{wildcard}^`)" if wildcard == domain else f"{domain} (under `||{wildcard}^`)"
 
 
 @dataclass

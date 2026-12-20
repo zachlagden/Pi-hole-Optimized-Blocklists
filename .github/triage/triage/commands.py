@@ -142,19 +142,45 @@ def allow_side_effects(domains: list[str], scope: str, wildcards: dict[str, list
     return effects
 
 
+def shared_host_problem(domain: str, action: str) -> str | None:
+    if domain in SHARED_PATH_HOSTS:
+        shared = (
+            f"`{domain}` ({SHARED_PATH_HOSTS[domain]}) is one hostname that many unrelated people share, each at their "
+            "own path. A list entry covers a whole hostname, so "
+        )
+        if action == "block":
+            return (
+                f"{shared}it cannot pick out one of them. Name a host that only the offending site uses instead. "
+                "If it has none, these lists cannot block it."
+            )
+        return (
+            f"{shared}allowing it would allow everyone who shares it, and the command does not write that entry. "
+            "If the whole host should be allowed, add it to `whitelist.txt` by hand in a pull request."
+        )
+    if shared_platform(domain) == domain:
+        site = "the offending site" if action == "block" else "the site you want to allow"
+        return (
+            f"`{domain}` is a shared platform, and each site on it belongs to a different customer. Name the exact "
+            f"host of {site} instead, which is that customer's own hostname on the platform, such as `<name>.{domain}`."
+        )
+    return None
+
+
 def plan_domains(command: Command, domains: list[str], files: dict[str, str]) -> DomainPlan:
     plan = DomainPlan()
     whitelist = files["whitelist.txt"]
     normalized = normalized_domains(domains)
     for domain in normalized:
-        if domain in SHARED_PATH_HOSTS:
-            plan.problems.append(f"`{domain}` serves many users by path; target a dedicated host instead")
-        elif shared_platform(domain) == domain:
-            plan.problems.append(f"`{domain}` is a shared platform itself; target the tenant host instead")
+        shared = shared_host_problem(domain, command.action)
+        if shared:
+            plan.problems.append(shared)
         if command.action == "allow" and command.scope != "exact" and domain not in PLATFORM_ALLOW_EXCEPTIONS and (platform := hosted_platform(domain)):
+            advice = "Name the one site's own host instead." if shared else (
+                f"Use `/allow exact` to allow `{domain}` alone, or name the one site's own host instead."
+            )
             plan.problems.append(
-                f"`{domain}` hosts other people's sites (`{platform}`), so allowing its subdomains would unblock "
-                f"all of them; use `/allow exact`, or allow the specific host"
+                f"`{domain}` hosts other people's sites (`{platform}`), so allowing its subdomains would allow every "
+                f"one of them. {advice}"
             )
         if command.action == "block" and (conflict := whitelist_conflict(whitelist, domain, command.exact)):
             plan.problems.append(f"`{domain}` conflicts with `whitelist.txt`, {conflict}")

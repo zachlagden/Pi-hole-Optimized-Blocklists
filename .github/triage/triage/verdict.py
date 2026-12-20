@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from triage.evidence import Evidence
-from triage.listing import listing_status
+from triage.listing import listing_status, technical_detail
 from triage.signals import NOTE, TOWARD_ALLOW, TOWARD_BLOCK, Signal
 from triage.text import safe
 
@@ -16,6 +16,7 @@ class Verdict:
     next_step: str = ""
     deciding: tuple[Signal, ...] = ()
     others: tuple[Signal, ...] = ()
+    technical: str = ""
 
     def line(self) -> str:
         parts = [f"{self.request[:1].upper()}{self.request[1:]}."]
@@ -23,6 +24,8 @@ class Verdict:
             parts.append(self.listing)
         if self.next_step:
             parts.append(f"Suggested next step: {self.next_step[:1].lower()}{self.next_step[1:]}")
+        if self.technical:
+            parts.append(f"Technical detail: {self.technical}.")
         return " ".join(parts)
 
 
@@ -54,8 +57,9 @@ def build(evidence: Evidence, signals: list[Signal]) -> Verdict:
     deciding, others = _split(signals)
     return Verdict(
         request=request_text(evidence),
-        listing=safe(status.summary, 600) if status else "",
+        listing=safe(status.summary, 600, entries=True) if status else "",
         next_step=_sentence(safe(status.next_step, 300)) if status else "",
         deciding=deciding,
         others=others,
+        technical=safe(technical_detail(evidence), 300) if status else "",
     )

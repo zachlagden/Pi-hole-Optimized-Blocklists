@@ -14,6 +14,13 @@ class RepoMatch:
     how: str
 
 
+def block_reach(match: RepoMatch) -> str:
+    if match.how != "exact":
+        return match.how
+    entry = extract_entry(match.entry, allow_wildcards=True)
+    return "this host and its subdomains" if entry is not None and entry.subdomains else "this host only"
+
+
 def custom_matches(repo_root: Path, domain: str) -> list[RepoMatch]:
     return custom_matches_text({f"custom/{path.name}": path.read_text() for path in sorted((repo_root / "custom").glob("*.txt"))}, domain)
 

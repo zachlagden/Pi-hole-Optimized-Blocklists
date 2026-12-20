@@ -1,6 +1,8 @@
 from dataclasses import dataclass, replace
 
 from triage.evidence import Evidence
+from triage.plain import download_failure
+from triage.text import code
 
 LISTED = "listed"
 LEAVING = "leaving"
@@ -29,10 +31,15 @@ def _build(evidence: Evidence) -> str:
 
 
 def _published_failure(evidence: Evidence) -> str:
-    if evidence.published is None:
-        return "the published lists were not checked"
-    failed = ", ".join(f"{item.name} ({item.error})" for item in evidence.published.failed)
-    return f"the published lists could not be checked: {failed}"
+    failed = evidence.published.failed if evidence.published else []
+    if not failed:
+        return "The published lists were not checked"
+    return ". ".join(download_failure(item.name, item.error or "") for item in failed)
+
+
+def technical_detail(evidence: Evidence) -> str:
+    failed = evidence.published.failed if evidence.published else []
+    return ", ".join(f"{item.name} failed with {item.error}" for item in failed)
 
 
 def _blockers(evidence: Evidence) -> list[str]:
@@ -41,14 +48,14 @@ def _blockers(evidence: Evidence) -> list[str]:
 
 def _where(evidence: Evidence, domain: str, lists: list[str]) -> str:
     covering = evidence.published.covering(domain) if evidence.published else {}
-    return _names([f"{name} (under ||{covering[name]}^)" if covering.get(name, domain) != domain else name for name in lists])
+    return _names([f"{name} (under `||{covering[name]}^`)" if covering.get(name, domain) != domain else name for name in lists])
 
 
 def _overridden(evidence: Evidence) -> str:
     if not evidence.overridden:
         return ""
-    rules = _names([f"||{wildcard}^" for wildcard in evidence.overridden])
-    entries = _names(list(dict.fromkeys(evidence.overridden.values())))
+    rules = _names([f"`||{wildcard}^`" for wildcard in evidence.overridden])
+    entries = _names([code(entry) for entry in dict.fromkeys(evidence.overridden.values())])
     verb = "does" if len(evidence.overridden) == 1 else "do"
     return (
         f" {rules} above it {verb} not block it, because whitelist.txt has {entries} and the build keeps a wildcard "
@@ -74,7 +81,7 @@ def _allow_status(evidence: Evidence, blockers: list[str], present: bool | None,
             return ListingStatus(LISTED, f"Still listed: {_names(feeds)} list {domain}, and it is in {_where(evidence, domain, lists)} in {_build(evidence)}.", feeds=feeds, published_in=tuple(lists))
         if present is False:
             return ListingStatus(LISTED, f"Listed upstream but not published yet: {_names(feeds)} list {domain}, and it is not in {_build(evidence)}. It joins them at the next weekly build unless it is allowed first.", feeds=feeds)
-        return ListingStatus(LISTED, f"Still listed: {_names(feeds)} list {domain}. Whether the last build has it is unknown, because {_published_failure(evidence)}.", feeds=feeds)
+        return ListingStatus(LISTED, f"Still listed: {_names(feeds)} list {domain}. Whether the last build has it is unknown. {_published_failure(evidence)}.", feeds=feeds)
     cause = (
         f"{domain} is already allowed by whitelist.txt" if whitelisted
         else f"no feed or custom list has {domain} now"
@@ -97,7 +104,7 @@ def _allow_status(evidence: Evidence, blockers: list[str], present: bool | None,
             "reply that updating gravity (pihole -g) clears it, and close",
             handled=True,
         )
-    return ListingStatus(UNKNOWN, f"Listing state unknown: {cause}, but {_published_failure(evidence)}.")
+    return ListingStatus(UNKNOWN, f"Listing state unknown: {cause}, but whether the last build has it is unknown. {_published_failure(evidence)}.")
 
 
 def _block_status(evidence: Evidence, blockers: list[str], present: bool | None, lists: list[str]) -> ListingStatus:
@@ -112,7 +119,7 @@ def _block_status(evidence: Evidence, blockers: list[str], present: bool | None,
             return ListingStatus(LEAVING, f"No feed or custom list has {domain} now, but it is still in {_where(evidence, domain, lists)} in {_build(evidence)}. It leaves at the next weekly build unless it is added to a custom list.", published_in=tuple(lists))
         if present is False:
             return ListingStatus(CLEAR, f"Not blocked now: no feed or custom list has {domain}, and it is not in {_build(evidence)}.")
-        return ListingStatus(UNKNOWN, f"No feed or custom list has {domain} now. Whether the last build has it is unknown, because {_published_failure(evidence)}.")
+        return ListingStatus(UNKNOWN, f"No feed or custom list has {domain} now. Whether the last build has it is unknown. {_published_failure(evidence)}.")
     requested = f"{evidence.request.category or 'malicious'}.txt"
     covered = evidence.coverage.blocked_in if evidence.coverage else []
     gap = "" if requested in covered else f" It is not in {requested}, the requested category, so people who use only that list are not covered."
@@ -130,7 +137,7 @@ def _block_status(evidence: Evidence, blockers: list[str], present: bool | None,
             "" if gap else "reply that the next weekly build blocks it, and close",
             feeds=feeds, handled=not gap,
         )
-    return ListingStatus(LISTED, f"Already listed upstream: {_names(feeds)} list {domain}. Whether the last build has it is unknown, because {_published_failure(evidence)}.{gap}", feeds=feeds)
+    return ListingStatus(LISTED, f"Already listed upstream: {_names(feeds)} list {domain}. Whether the last build has it is unknown. {_published_failure(evidence)}.{gap}", feeds=feeds)
 
 
 def _cname_status(evidence: Evidence) -> ListingStatus | None:

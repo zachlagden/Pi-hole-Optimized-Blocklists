@@ -160,7 +160,9 @@ def test_whitelisted_host_still_in_the_published_lists_is_leaving() -> None:
 
 
 @pytest.mark.parametrize("errors,sources,expected", [
-    ({"all_domains.txt": "ReadTimeout"}, None, "the published lists could not be checked: all_domains.txt (ReadTimeout)"),
+    ({"all_domains.txt": "ReadTimeout"}, None,
+     "but whether the last build has it is unknown. The published list all_domains.txt could not be downloaded, "
+     "because the server did not answer in time."),
     ({}, [feed("spam404", "malicious", error="HTTP 500")], "1 feed could not be checked (spam404)"),
     ({}, [feed("spam404", "malicious", error="HTTP 500"), feed("noisy_feed", "malicious", error="HTTP 429")],
      "2 feeds could not be checked (spam404, noisy_feed)"),
@@ -179,6 +181,60 @@ def test_failed_checks_give_unknown_and_no_close_step(errors: dict[str, str], so
             "- Published `all_domains.txt` could not be checked, because the server did not answer in time, "
             "so whether it holds the domain is unknown"
         ) in render.comment_markdown(item, [], None, None, [])
+
+
+@pytest.mark.parametrize("error,reason", [
+    ("ReadTimeout", "the server did not answer in time"),
+    ("ConnectError", "the bot could not connect to the server"),
+    ("RemoteProtocolError", "the connection broke before the answer arrived"),
+    ("HTTP 503", "it answered HTTP 503"),
+    ("download exceeds time limit", "the download took longer than the bot allows"),
+    ("download exceeds byte limit", "the answer was larger or slower than the bot allows"),
+    ("SomeNewError", "the request failed"),
+])
+def test_a_failed_published_download_is_worded_plainly_and_the_error_name_stays_out_of_the_report(error: str, reason: str) -> None:
+    sentence = f"The published list all_domains.txt could not be downloaded, because {reason}."
+    listed = [feed("spam404", "malicious", "fcheats.com")]
+    summaries = [
+        status.summary for status in (
+            listing_status(evidence("fcheats.com", kind, sources, errors={"all_domains.txt": error}))
+            for kind in ("allow", "block") for sources in (None, listed)
+        ) if status is not None
+    ]
+    assert len(summaries) == 4 and all(f"is unknown. {sentence}" in summary for summary in summaries)
+    item = evidence("fcheats.com", errors={"all_domains.txt": error})
+    found = verdict.build(item, signals.collect(item, date(2026, 12, 19)))
+    report = render.comment_markdown(item, [], None, None, [])
+    assert f"- **Listing status:** {found.listing}" in report and found.listing.endswith(sentence)
+    assert error.startswith(("HTTP", "download")) or error not in report
+    assert "Technical detail" not in report
+    assert found.line().endswith(f"{sentence} Technical detail: all_domains.txt failed with {error}.")
+
+
+def test_two_failed_published_downloads_are_each_named() -> None:
+    item = evidence("fcheats.com", errors={"all_domains.txt": "ReadTimeout", "nsfw.txt": "HTTP 503"})
+    status = listing_status(item)
+    assert status is not None and status.summary.endswith(
+        "The published list all_domains.txt could not be downloaded, because the server did not answer in time. "
+        "The published list nsfw.txt could not be downloaded, because it answered HTTP 503."
+    )
+    assert verdict.build(item, []).technical == "all_domains.txt failed with ReadTimeout, nsfw.txt failed with HTTP 503"
+
+
+def test_a_failed_published_download_is_logged_with_its_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    (tmp_path / "custom").mkdir()
+    (tmp_path / "whitelist.txt").write_text("")
+    (tmp_path / "blocklists.conf").write_text("https://feeds.example/spam404.txt|spam404|malicious\n")
+    monkeypatch.setattr(cli, "scan_sources", lambda sources, targets: [feed("spam404", "malicious")])
+    monkeypatch.setattr(cli.dns_chain, "resolve_host", lambda host: Chain(host))
+    monkeypatch.setattr(cli.published, "search_published", lambda domains: Published([
+        PublishedList("all_domains.txt", error="ReadTimeout"), PublishedList("nsfw.txt", built="2026-12-13"),
+    ]))
+    item = Evidence(IssueRequest(234, "allow", "[False Positive]", "Alex", "", "fcheats.com", "fcheats.com"), "fcheats.com", "fcheats.com")
+    cli.gather_repo_and_sources(item, tmp_path)
+    assert capsys.readouterr().err == "::warning::published list all_domains.txt could not be checked: ReadTimeout\n"
+    status = listing_status(item)
+    assert status is not None and status.state == UNKNOWN and "ReadTimeout" not in status.summary
 
 
 def test_block_request_for_a_published_host_reads_as_already_blocked() -> None:
@@ -264,7 +320,7 @@ def test_gather_checks_the_published_lists_for_the_host_and_its_apex(monkeypatch
     cli.gather_repo_and_sources(failed, tmp_path)
     status = listing_status(failed)
     assert failed.published is None and "published lists: ConnectError" in failed.failures[0]
-    assert status is not None and status.state == UNKNOWN and "the published lists were not checked" in status.summary
+    assert status is not None and status.state == UNKNOWN and status.summary.endswith("is unknown. The published lists were not checked.")
 
 
 def test_the_model_is_told_whether_the_listing_check_counts_the_request_as_handled() -> None:

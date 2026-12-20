@@ -47,11 +47,52 @@ def test_block_problems_catch_shared_hosts_duplicates_and_whitelisted(tmp_path: 
     monkeypatch.setattr(commands, "SHARED_PATH_HOSTS", {"shared.example": "Acme hosting"})
     monkeypatch.setattr(commands, "shared_platform", lambda domain: domain if domain == "platform.example" else None)
     problems = " ".join(block_problems(["shared.example", "platform.example", "blocked.example", "allowed.example"], tmp_path))
-    assert "serves many users by path" in problems
-    assert "shared platform itself" in problems
+    assert "`shared.example` (Acme hosting) is one hostname that many unrelated people share" in problems
+    assert "`platform.example` is a shared platform" in problems
     assert "already covered" in problems
     assert "conflicts with `whitelist.txt`" in problems
     assert block_problems(["fresh.example"], tmp_path) == []
+
+
+def test_shared_host_refusals_say_which_host_to_name(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from triage import commands
+    (tmp_path / "custom").mkdir()
+    (tmp_path / "whitelist.txt").write_text("")
+    monkeypatch.setattr(commands, "SHARED_PATH_HOSTS", {"shared.example": "Acme hosting"})
+    monkeypatch.setattr(commands, "shared_platform", lambda domain: "platform.example" if domain.endswith("platform.example") else None)
+    monkeypatch.setattr(commands, "hosted_platform", lambda domain: "platform.example" if domain == "platform.example" else None)
+    assert block_problems(["platform.example"], tmp_path) == [
+        "`platform.example` is a shared platform, and each site on it belongs to a different customer. Name the exact "
+        "host of the offending site instead, which is that customer's own hostname on the platform, such as "
+        "`<name>.platform.example`."
+    ]
+    assert block_problems(["shared.example"], tmp_path) == [
+        "`shared.example` (Acme hosting) is one hostname that many unrelated people share, each at their own path. "
+        "A list entry covers a whole hostname, so it cannot pick out one of them. Name a host that only the offending "
+        "site uses instead. If it has none, these lists cannot block it."
+    ]
+    assert allow_problems(["shared.example"], tmp_path) == [
+        "`shared.example` (Acme hosting) is one hostname that many unrelated people share, each at their own path. "
+        "A list entry covers a whole hostname, so allowing it would allow everyone who shares it, and the command does "
+        "not write that entry. If the whole host should be allowed, add it to `whitelist.txt` by hand in a pull request."
+    ]
+    assert allow_problems(["platform.example"], tmp_path) == [
+        "`platform.example` is a shared platform, and each site on it belongs to a different customer. Name the exact "
+        "host of the site you want to allow instead, which is that customer's own hostname on the platform, such as "
+        "`<name>.platform.example`.",
+        "`platform.example` hosts other people's sites (`platform.example`), so allowing its subdomains would allow "
+        "every one of them. Name the one site's own host instead.",
+    ]
+    assert block_problems(["shop.platform.example"], tmp_path) == [] and allow_problems(["shop.platform.example"], tmp_path) == []
+    refusals = " ".join(block_problems(["platform.example", "shared.example"], tmp_path) + allow_problems(["platform.example", "shared.example"], tmp_path))
+    assert "tenant" not in refusals and "target" not in refusals and ";" not in refusals and "—" not in refusals
+
+
+def test_allow_refusal_for_a_hosting_domain_offers_the_exact_entry() -> None:
+    assert allow_problems(["amazonaws.com"], REPO) == [
+        "`amazonaws.com` hosts other people's sites (`s3.amazonaws.com`), so allowing its subdomains would allow every "
+        "one of them. Use `/allow exact` to allow `amazonaws.com` alone, or name the one site's own host instead."
+    ]
 
 
 def test_allow_problems_catch_existing_entries(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
