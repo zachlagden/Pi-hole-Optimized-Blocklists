@@ -220,3 +220,5 @@ novugs.com
 # wispwin.com: found while triaging this issue. VT 17/92 for wispwin.com incl. BitDefender, ESET,
 # Forcepoint ThreatSeeker, Fortinet; registered 2026-10-27. (#212, PR #233)
 ||wispwin.com^
+# eu.west-1-console.site: found while triaging this issue. Registered 2026-12-07. (#272, PR #273)
+||eu.west-1-console.site^
