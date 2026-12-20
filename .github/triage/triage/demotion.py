@@ -143,8 +143,8 @@ def wildcard_override(wildcard: str, whitelist: str, listed: Iterable[str] = ())
         if _entry_reaches_under(entry, wildcard):
             return entry
     for host in sorted(listed):
-        if host.endswith("." + wildcard) and (entry := compiled.allowing_entry(host)):
-            return entry
+        if host.endswith("." + wildcard) and (allowing := compiled.allowing_entry(host)):
+            return allowing
     return None
 
 

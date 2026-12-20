@@ -181,7 +181,8 @@ def test_block_demoted_by_the_whitelist_stays_pending(build: tuple[Path, Path]) 
     (lists / "malicious.txt").write_text("0.0.0.0 example.com\n0.0.0.0 ads.example.com\n")
     (lists / "all_domains.txt").write_text("0.0.0.0 example.com\n0.0.0.0 ads.example.com\n")
     record(root, lists)
-    result = publication.publish(FakeGitHub(pending()), lists, root)
+    github: Any = FakeGitHub(pending())
+    result = publication.publish(github, lists, root)
     assert result.published == [] and result.pending[0]["reason"] == "requested block scope is not present in malicious.txt"
 
 
@@ -204,7 +205,8 @@ def test_allow_under_a_wildcard_that_still_covers_it_stays_pending(build: tuple[
     (root / "whitelist.txt").write_text(change.entries[0] + "\n")
     (lists / "comprehensive.txt").write_text("||example.com^\n")
     record(root, lists)
-    result = publication.publish(FakeGitHub(change), lists, root)
+    github: Any = FakeGitHub(change)
+    result = publication.publish(github, lists, root)
     assert result.published == [] and result.pending[0]["reason"] == "allowed scope is still blocked in comprehensive.txt"
 
 
