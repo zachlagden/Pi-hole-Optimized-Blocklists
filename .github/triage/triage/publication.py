@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from triage.commands import CATEGORIES, allow_entries_for, entries_for, normalized_domains
+from triage.coverage import output_lists_for
 from triage.github_api import GitHub, is_bot_comment
 from triage.listparse import Entry, entry_blocks, extract_entry
 from triage.sources import REPO_SOURCE_PREFIX
@@ -261,10 +262,9 @@ def verify_change(change: PendingChange, root: Path, manifest: dict, outputs: di
                 return f"allowed scope is still blocked in {name}"
     else:
         category = Path(change.path).stem
-        required = [(f"{category}.txt", change.scope), ("all_domains.txt", change.scope)] if category != "nsfw" else [("nsfw.txt", "exact"), ("nsfw_abp.txt", change.scope)]
-        for name, scope in required:
+        for name in output_lists_for(category):
             for domain in change.domains:
-                if not any(entry_blocks(entry, domain) and (scope == "exact" or entry.subdomains) for entry in outputs[name]):
+                if not any(entry_blocks(entry, domain) and (change.scope == "exact" or entry.subdomains) for entry in outputs[name]):
                     return f"requested block scope is not present in {name}"
     return ""
 
@@ -310,8 +310,7 @@ def publish(github: GitHub, lists: Path, root: Path, dry_run: bool = False) -> P
             result.pending.append({"issue": change.issue, "pr": change.pr, "reason": reason})
             continue
         change.status = "published"
-        detail = " NSFW descendants are covered by nsfw_abp.txt; nsfw.txt is the host-format alternative." if change.path == "custom/nsfw.txt" and change.scope == "domain" else ""
-        confirmation = f"Published lists now include the verified `/{change.action}` change merged in #{change.pr}.{detail}"
+        confirmation = f"Published lists now include the verified `/{change.action}` change merged in #{change.pr}."
         body = MARKER_RE.sub(change.marker(), comment["body"]) + "\n\n" + confirmation
         if dry_run:
             result.would_publish.append(change.pr)

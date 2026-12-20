@@ -73,3 +73,39 @@ def test_bot_change_is_refused_before_any_branch_when_it_adds_a_problem():
     with pytest.raises(LintRefusal):
         change(ops, {"number": 7, "title": "Block"}, Command(action="block"), ["amazonaws.com"], None, "malicious", "")
     assert ops.opened == []
+
+
+def test_whitelist_rejects_patterns_without_a_fixed_domain_and_end_anchor():
+    open_ended = [
+        "/[a-z]\\.thumbs\\.redditmedia\\.com/", "/^track[0-9]\\./", "/^ads\\..*$/", "/^track.*\\.com$/", "/\\.(com|net)$/",
+        "/^a\\.example\\.com$|^b/", "ads.*", "*analytics*", "*.cdn.*",
+    ]
+    problems = lint_whitelist("\n".join(open_ended))
+    assert [problem.line for problem in problems] == list(range(1, len(open_ended) + 1))
+    assert problems[0].message == (
+        "/[a-z]\\.thumbs\\.redditmedia\\.com/ does not end with a fixed domain and $. The optimizer then protects only the hosts a "
+        "feed lists from a wildcard rule above them, or demotes every wildcard the pattern could reach; end it with one, as in "
+        "/(\\.|^)example\\.com$/"
+    )
+    assert "ads.* is not of the form *.domain." in problems[6].message and "use *.domain, or a regex" in problems[6].message
+
+
+def test_whitelist_accepts_patterns_that_end_with_a_fixed_domain():
+    bounded = [
+        "/[a-z]\\.thumbs\\.redditmedia\\.com$/", "/(\\.|^)redd\\.it$/", "/^((alt)[0-9](-))?mtalk\\.google\\.com$/",
+        "/^((www|(w[0-9]\\.)?web)\\.)?whatsapp\\.(com|net)$/", "/^v[0-9]+\\.events\\.data\\.microsoft\\.com$/",
+        "/^a\\.example\\.com$|^b\\.example\\.net$/", "*.twimg.com", "/^shop\\.example$/",
+    ]
+    assert lint_whitelist("\n".join(bounded)) == []
+
+
+def test_repository_whitelist_has_no_open_ended_pattern():
+    from pathlib import Path
+    text = (Path(__file__).resolve().parents[3] / "whitelist.txt").read_text()
+    assert [str(problem) for problem in lint_whitelist(text) if "fixed domain" in problem.message or "*.domain" in problem.message] == []
+
+
+def test_allow_entries_written_by_the_command_pass_the_pattern_check():
+    from triage.commands import allow_entry
+    entries = [allow_entry("cws.conviva.com", scope) for scope in ("domain", "exact", "subdomains")]
+    assert lint_whitelist("\n".join(entries)) == []
