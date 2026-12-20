@@ -1,4 +1,5 @@
 import argparse
+import dataclasses
 import io
 import json
 import os
@@ -37,6 +38,39 @@ FEED_ROW_RE = re.compile(r"^\| ([A-Za-z0-9_]+) \| (\w+) \| `(?:\|\|)?([^`^]+)\^?
 
 class PublishedUnknown(Exception):
     pass
+
+
+def fill_new_fields(value: Any, seen: set[int] | None = None) -> None:
+    seen = set() if seen is None else seen
+    if id(value) in seen:
+        return
+    seen.add(id(value))
+    children: Any = ()
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        for field in dataclasses.fields(value):
+            if field.name in vars(value):
+                continue
+            if field.default is not dataclasses.MISSING:
+                object.__setattr__(value, field.name, field.default)
+            elif field.default_factory is not dataclasses.MISSING:
+                object.__setattr__(value, field.name, field.default_factory())
+        children = list(vars(value).values())
+    elif isinstance(value, dict):
+        children = list(value.values())
+    elif isinstance(value, (list, tuple, set, frozenset)):
+        children = list(value)
+    for child in children:
+        fill_new_fields(child, seen)
+
+
+def load_snapshot(number: int) -> dict[str, Any] | None:
+    path = SNAPSHOTS / f"review-{number}.pkl"
+    if not path.exists():
+        return None
+    with path.open("rb") as handle:
+        snapshot: dict[str, Any] = pickle.load(handle)
+    fill_new_fields(snapshot["evidence"])
+    return snapshot
 
 
 def gh_json(path: str) -> Any:
