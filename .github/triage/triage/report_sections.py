@@ -5,6 +5,7 @@ from triage.live import NON_PUBLIC_DESTINATION, cloaking_outcome
 from triage.materials import Material
 from triage.plain import capture_problem, capture_result, probe_label, request_problem
 from triage.page_hosts import describe as describe_page
+from triage.repo_state import block_reach
 from triage.signals import registered_on
 from triage.text import code, safe
 from triage.wayback import describe as describe_archive
@@ -26,7 +27,7 @@ LIST_DOWNLOADS = (
 def repo_lines(evidence: Evidence) -> list[str]:
     lines = []
     for match in evidence.custom:
-        lines.append(f"Already in `{match.path}` line {match.line}: `{match.entry}` ({match.how})")
+        lines.append(f"Already in `{match.path}` line {match.line}: `{match.entry}` ({block_reach(match)})")
     for match in evidence.whitelist:
         lines.append(f"Already allowed by `whitelist.txt` line {match.line}: `{match.entry}` ({match.how})")
     return lines or ["Not in `custom/*.txt` or `whitelist.txt`"]

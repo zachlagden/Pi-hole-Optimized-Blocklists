@@ -14,9 +14,10 @@ from triage.live import Fetch
 from triage.materials import Material
 from triage.policy import MIN_REPUTABLE_VT_HITS, REPUTABLE_VT_ENGINES
 from triage.observations import Observation, collect
-from triage.publication_safety import SAFE_QUESTION, safe_questions, trim_sentences
+from triage.publication_safety import SAFE_QUESTION, public_text, safe_questions, trim_sentences
 from triage.reputation import Registration, VirusTotal
 from triage.screenshot import Capture
+from triage.text import safe
 
 
 def evidence() -> Evidence:
@@ -129,6 +130,34 @@ def test_long_fixed_reply_keeps_complete_scope_and_timing_without_midword_trunca
     assert len(reply) <= ai_review.REPLY_LIMIT and reply.endswith(".")
     assert "all its subdomains" in reply and context["timing_sentence"] in reply
     assert "The requested entries" in reply
+
+
+@pytest.mark.parametrize("entry", [
+    "||eu.west-1-console.site^", "*.shop.example", "shop.example", r"/^(www|m)\.[a-z0-9-]+\.example\.com$/",
+])
+def test_public_text_keeps_a_list_entry_code_span_exactly_when_asked(entry: str) -> None:
+    sentence = f"Already blocked by custom/malicious.txt line 224: `{entry}` (this host only)."
+    assert public_text(sentence, entries=True) == sentence
+    assert safe(sentence, 600, entries=True) == sentence
+    stripped = public_text(sentence)
+    assert stripped == safe(sentence, 600) and not set("`|[]") & set(stripped)
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("See `<b>bold</b>` and `[link](https://shop.example)` here.", "See bbold/b and link(https://shop.example) here."),
+    ("A `/<!--x-->/` pattern and `two words` stay plain.", "A /!--x--/ pattern and two words stay plain."),
+    ("Ask @Sam about `||shop.example^` | now.", "Ask @\u200bSam about `||shop.example^` now."),
+    ("An open `||shop.example^ span and a `lone tick.", "An open shop.example^ span and a lone tick."),
+])
+def test_public_text_keeps_nothing_but_list_entries_in_code_spans(text: str, expected: str) -> None:
+    assert public_text(text, entries=True) == expected
+
+
+def test_public_text_never_ends_inside_a_code_span() -> None:
+    text = "The build keeps `||shop.example^` and `||login.shop.example^` apart"
+    for limit in range(1, len(text) + 1):
+        assert public_text(text, limit, entries=True).count("`") % 2 == 0
+    assert public_text(text, 40, entries=True) == "The build keeps `||shop.example^` and…"
 
 
 def test_unsupported_age_and_link_checks_do_not_become_public_facts() -> None:

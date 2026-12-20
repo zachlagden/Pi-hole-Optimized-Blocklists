@@ -5,7 +5,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from triage import buildcheck, sources, watch
+from triage import buildcheck, render, sources, verdict, watch
 from triage.coverage import active_custom_matches, build_coverage, custom_wildcards, overridden_above
 from triage.demotion import regex_tails, wildcard_override
 from triage.evidence import Evidence
@@ -253,12 +253,12 @@ def test_listing_explains_a_demoted_wildcard_above_an_unlisted_host() -> None:
     assert status is not None and status.state == CLEAR
     assert status.summary == (
         "Not blocked by this project now: no feed or custom list has player.conviva.com now, and it is not in the lists "
-        "published on 2026-12-20. A Pi-hole that still blocks it holds an older copy of the list. ||conviva.com^ above it "
-        "does not block it, because whitelist.txt has cws.conviva.com and the build keeps a wildcard from covering a host "
+        "published on 2026-12-20. A Pi-hole that still blocks it holds an older copy of the list. `||conviva.com^` above it "
+        "does not block it, because whitelist.txt has `cws.conviva.com` and the build keeps a wildcard from covering a host "
         "the whitelist allows."
     )
     blocked = listing_status(evidence("player.conviva.com", "block", conviva_results()))
-    assert blocked is not None and blocked.state == CLEAR and "||conviva.com^ above it does not block it" in blocked.summary
+    assert blocked is not None and blocked.state == CLEAR and "`||conviva.com^` above it does not block it" in blocked.summary
 
 
 def test_listing_keeps_the_demoted_parent_and_its_listed_hosts_listed() -> None:
@@ -274,12 +274,25 @@ def test_listing_names_the_published_wildcard_that_covers_a_host() -> None:
     status = listing_status(evidence("ad.2mdn.net", "allow", results, {"ad.2mdn.net": "2mdn.net"}))
     assert status is not None and status.state == LISTED
     assert status.summary == (
-        "Still listed: hagezi_pro list ad.2mdn.net, and it is in all_domains.txt (under ||2mdn.net^) in the lists "
+        "Still listed: hagezi_pro list ad.2mdn.net, and it is in all_domains.txt (under `||2mdn.net^`) in the lists "
         "published on 2026-12-20."
     )
     leaving = listing_status(evidence("ad.2mdn.net", "allow", [SourceResult(abp("hagezi_pro"))], {"ad.2mdn.net": "2mdn.net"}))
     assert leaving is not None and leaving.state == LEAVING
-    assert "it is still in all_domains.txt (under ||2mdn.net^)" in leaving.summary
+    assert "it is still in all_domains.txt (under `||2mdn.net^`)" in leaving.summary
+
+
+def test_the_report_and_the_discord_lead_print_wildcard_entries_exactly() -> None:
+    results = [SourceResult(abp("hagezi_pro"), [Entry("2mdn.net", True)])]
+    covered = evidence("ad.2mdn.net", "allow", results, {"ad.2mdn.net": "2mdn.net"})
+    listing = "Still listed: hagezi_pro list ad.2mdn.net, and it is in all_domains.txt (under `||2mdn.net^`) in the lists published on 2026-12-20."
+    assert f"- **Listing status:** {listing}\n" in render.comment_markdown(covered, [], None, None, [])
+    assert verdict.build(covered, []).line() == f"Allow `ad.2mdn.net` (false positive report). {listing}"
+    demoted = evidence("player.conviva.com", "allow", conviva_results())
+    report = render.comment_markdown(demoted, [], None, None, [])
+    status = next(line for line in report.splitlines() if line.startswith("- **Listing status:**"))
+    assert "`||conviva.com^` above it does not block it, because whitelist.txt has `cws.conviva.com` and" in status
+    assert " conviva.com^" not in status
 
 
 def chunks(body: bytes, size: int) -> Iterator[bytes]:
@@ -309,8 +322,8 @@ def test_published_search_finds_hosts_under_wildcards(size: int) -> None:
     assert found.covering("conviva.com") == {} and found.contains("conviva.com") is True
     assert found.contains("player.conviva.com") is False and found.contains("deep.example") is False
     assert found.contains("not2mdn.net") is False
-    assert master.described("ad.2mdn.net") == "ad.2mdn.net (under ||2mdn.net^)"
-    assert master.described("2mdn.net") == "2mdn.net (as ||2mdn.net^)" and master.described("conviva.com") == "conviva.com"
+    assert master.described("ad.2mdn.net") == "ad.2mdn.net (under `||2mdn.net^`)"
+    assert master.described("2mdn.net") == "2mdn.net (as `||2mdn.net^`)" and master.described("conviva.com") == "conviva.com"
 
 
 def test_published_search_reads_a_wildcard_on_the_last_line_without_a_newline() -> None:

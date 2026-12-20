@@ -15,9 +15,11 @@ from triage import plain
 from triage.plain import capture_problem, capture_result, probe_label, probe_result, request_problem
 from triage.policy import MIN_REPUTABLE_VT_HITS, SHARED_PATH_HOSTS, THREAT_INTEL_SOURCES
 from triage.publication_safety import public_text, safe_data, trim_sentences
+from triage.repo_state import block_reach
 from triage.reputation import VirusTotal
 from triage.screenshot import Capture
 from triage.signals import provider_flags, registered_on
+from triage.text import code
 from triage.wayback import describe as describe_archive
 
 ObservationKind = Literal["bot_measurement", "reporter_claim", "website_text", "fetched_corroboration"]
@@ -44,10 +46,11 @@ class Observation:
     def public_fact(self) -> str:
         if not self.publishable:
             return ""
+        entries = self.kind == "bot_measurement"
         if self.public:
-            return public_text(self.public)
+            return public_text(self.public, entries=entries)
         prefix = "" if self.image else PUBLIC_ATTRIBUTION.get(self.kind, "")
-        return public_text(prefix + self.fact)
+        return public_text(prefix + self.fact, entries=entries)
 
 
 def probe_name(profile: str) -> str:
@@ -121,11 +124,11 @@ def collect(
         add(found.id, "bot_measurement", basis.SOURCE, found.fact, public=found.statement, publishable=False)
     for index, match in enumerate(evidence.custom):
         add(f"repo.block.{index}", "bot_measurement", match.path,
-            f"Already blocked by {match.path} line {match.line}: {match.entry} ({match.how}).",
+            f"Already blocked by {match.path} line {match.line}: {code(match.entry)} ({block_reach(match)}).",
             ("already_handled",) if evidence.request.kind == "block" else ())
     for index, match in enumerate(evidence.whitelist):
         add(f"repo.allow.{index}", "bot_measurement", "whitelist.txt",
-            f"Already allowed by whitelist.txt line {match.line}: {match.entry} ({match.how}).",
+            f"Already allowed by whitelist.txt line {match.line}: {code(match.entry)} ({match.how}).",
             ("allow", "already_handled") if evidence.request.kind == "allow" else ())
     for index, result in enumerate(evidence.sources):
         if result.error:

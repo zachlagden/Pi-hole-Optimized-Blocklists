@@ -4,6 +4,8 @@ from typing import Any
 from triage.domains import is_valid_domain
 
 SENTENCE_END_RE = re.compile(r"[.!?](?=\s|$)")
+UNSAFE_MD_RE = re.compile(r"[<>`|\[\]]")
+ENTRY_SPAN_RE = re.compile(r"`(\|\|[A-Za-z0-9.-]+\^|(?:\*\.)?[A-Za-z0-9.-]+|/[^\s`<>]+/)`")
 SAFE_QUESTION = (
     "What have you already seen that shows this? A cropped screenshot or a short description is enough. "
     "Remove anything personal or confidential first. Please do not buy anything or type in real details "
@@ -103,6 +105,17 @@ def safe_data(data: object) -> str:
     return json.dumps(data, ensure_ascii=False, default=str).replace("<", "\\u003c").replace(">", "\\u003e")
 
 
-def public_text(text: str, limit: int = 600) -> str:
-    text = " ".join(re.sub(r"[<>`|\[\]]", "", text).replace("@", "@​").split())
-    return trim_sentences(text, limit)
+def _inert(text: str) -> str:
+    return UNSAFE_MD_RE.sub("", text).replace("@", "@\u200b")
+
+
+def _closed_spans(text: str) -> str:
+    if text.count("`") % 2 == 0:
+        return text
+    return text[:text.rindex("`")].rstrip() + "…"
+
+
+def public_text(text: str, limit: int = 600, entries: bool = False) -> str:
+    parts = ENTRY_SPAN_RE.split(text) if entries else [text]
+    kept = "".join(f"`{part}`" if index % 2 else _inert(part) for index, part in enumerate(parts))
+    return _closed_spans(trim_sentences(" ".join(kept.split()), limit))

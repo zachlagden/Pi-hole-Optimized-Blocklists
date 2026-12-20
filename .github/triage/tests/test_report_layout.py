@@ -91,7 +91,7 @@ def test_listing_summary_is_not_repeated_as_an_ai_reason() -> None:
     )
     report = render.comment_markdown(item, [], None, review, [])
     assert report.count(SUMMARY) == 1 and report.index(SUMMARY) < report.index("### AI view (")
-    assert "- Already allowed by whitelist.txt line 40: shop.example (exact)." in report
+    assert "- Already allowed by whitelist.txt line 40: `shop.example` (exact)." in report
     assert ai_review.LISTING_REASON not in report
     alone = render.comment_markdown(item, [], None, replace(review, reason_observation_ids=["listing.status"]), [])
     assert alone.count(SUMMARY) == 1 and f"- {ai_review.LISTING_REASON}" in alone

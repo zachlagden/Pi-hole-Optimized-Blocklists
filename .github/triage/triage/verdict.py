@@ -57,7 +57,7 @@ def build(evidence: Evidence, signals: list[Signal]) -> Verdict:
     deciding, others = _split(signals)
     return Verdict(
         request=request_text(evidence),
-        listing=safe(status.summary, 600) if status else "",
+        listing=safe(status.summary, 600, entries=True) if status else "",
         next_step=_sentence(safe(status.next_step, 300)) if status else "",
         deciding=deciding,
         others=others,

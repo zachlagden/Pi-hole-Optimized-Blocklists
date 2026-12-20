@@ -2,6 +2,7 @@ from dataclasses import dataclass, replace
 
 from triage.evidence import Evidence
 from triage.plain import download_failure
+from triage.text import code
 
 LISTED = "listed"
 LEAVING = "leaving"
@@ -47,14 +48,14 @@ def _blockers(evidence: Evidence) -> list[str]:
 
 def _where(evidence: Evidence, domain: str, lists: list[str]) -> str:
     covering = evidence.published.covering(domain) if evidence.published else {}
-    return _names([f"{name} (under ||{covering[name]}^)" if covering.get(name, domain) != domain else name for name in lists])
+    return _names([f"{name} (under `||{covering[name]}^`)" if covering.get(name, domain) != domain else name for name in lists])
 
 
 def _overridden(evidence: Evidence) -> str:
     if not evidence.overridden:
         return ""
-    rules = _names([f"||{wildcard}^" for wildcard in evidence.overridden])
-    entries = _names(list(dict.fromkeys(evidence.overridden.values())))
+    rules = _names([f"`||{wildcard}^`" for wildcard in evidence.overridden])
+    entries = _names([code(entry) for entry in dict.fromkeys(evidence.overridden.values())])
     verb = "does" if len(evidence.overridden) == 1 else "do"
     return (
         f" {rules} above it {verb} not block it, because whitelist.txt has {entries} and the build keeps a wildcard "
