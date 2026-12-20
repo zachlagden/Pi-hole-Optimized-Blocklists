@@ -116,13 +116,28 @@ def line_width(words: list[Word], size: float, weight: int = 400) -> float:
     return sum(word_width(word, size, weight) for word in words) + spaces
 
 
-def wrap(content: str, max_width: float, size: float, weight: int = 400) -> list[list[Word]]:
+def greedy_wrap(words: list[Word], max_width: float, size: float, weight: int) -> list[list[Word]]:
     lines: list[list[Word]] = []
-    for word in parse_words(content):
+    for word in words:
         if lines and line_width([*lines[-1], word], size, weight) * WRAP_SLACK <= max_width:
             lines[-1].append(word)
         else:
             lines.append([word])
+    return lines
+
+
+def wrap(content: str, max_width: float, size: float, weight: int = 400) -> list[list[Word]]:
+    words = parse_words(content)
+    lines = greedy_wrap(words, max_width, size, weight)
+    narrowest, widest = 0.0, max_width
+    while widest - narrowest > 1:
+        middle = (narrowest + widest) / 2
+        attempt = greedy_wrap(words, middle, size, weight)
+        fits = max(line_width(line, size, weight) * WRAP_SLACK for line in attempt) <= middle
+        if len(attempt) == len(lines) and fits:
+            lines, widest = attempt, middle
+        else:
+            narrowest = middle
     return lines
 
 

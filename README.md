@@ -1,7 +1,7 @@
 <!-- graphic:banner:start -->
 <p align="center">
   <picture>
-    <source media="(max-width: 767px)" srcset=".github/readme/banner-narrow.bdb6ed77.svg">
+    <source media="(max-width: 767px)" srcset=".github/readme/banner-narrow.2db0bbc0.svg">
     <source media="(prefers-color-scheme: dark)" srcset=".github/readme/banner-dark.37124861.svg">
     <img src=".github/readme/banner-light.4bd0747f.svg" alt="Pi-hole Optimized Blocklists. Deduplicated blocklists for Pi-hole, rebuilt every week.">
   </picture>
@@ -19,9 +19,9 @@ Most setups need one list. `all_domains.txt` blocks the most, so it is also the 
 <!-- graphic:lists:start -->
 <p align="center">
   <picture>
-    <source media="(max-width: 767px)" srcset=".github/readme/lists-narrow.572f1b81.svg">
-    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/lists-dark.7c3d0641.svg">
-    <img src=".github/readme/lists-light.babba8ca.svg" alt="How the lists relate. all_domains.txt: These five lists combined, with each domain listed once. It holds advertising.txt (advertising networks and ad servers), tracking.txt (analytics, telemetry and device trackers), malicious.txt (malware, phishing and scam hosts), suspicious.txt (cryptojacking and other suspect hosts), comprehensive.txt (general-purpose lists that span all four categories). Adult content: Opt-in and never part of all_domains.txt. Add one of the two, not both. The two are nsfw.txt (blocks each listed host) or nsfw_abp.txt (blocks each listed domain and all of its subdomains).">
+    <source media="(max-width: 767px)" srcset=".github/readme/lists-narrow.c8d5f827.svg">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/lists-dark.e1478c12.svg">
+    <img src=".github/readme/lists-light.7c381e41.svg" alt="How the lists relate. all_domains.txt: These five lists, with each domain listed once. It holds advertising.txt (advertising networks and ad servers), tracking.txt (analytics, telemetry and device trackers), malicious.txt (malware, phishing and scam hosts), suspicious.txt (cryptojacking and other suspect hosts), comprehensive.txt (general-purpose lists that span all four categories). Adult content: Opt-in and never part of all_domains.txt. Add one of the two, not both. The two are nsfw.txt (blocks each listed host) or nsfw_abp.txt (blocks each listed domain and all of its subdomains).">
   </picture>
 </p>
 <!-- graphic:lists:end -->
@@ -60,16 +60,16 @@ To build a list from sources you pick yourself, use [Zach's Lists](https://lists
 
 Pi-hole updates gravity by itself once a week, so it picks up each new build without further steps.
 
-The lists contain a small number of Adblock-style entries such as `||example.com^`, which block a domain and all of its subdomains. `nsfw_abp.txt` contains only entries of that kind. Pi-hole reads them from Core 5.16 and FTL 5.22, both released in March 2023.
+The lists contain a small number of Adblock-style entries such as `||example.com^`, which block a domain and all of its subdomains. `nsfw_abp.txt` contains only entries of that kind. Pi-hole needs Core 5.16 and FTL 5.22 or later to read them. Both were released in March 2023.
 
 ## How it works
 
 <!-- graphic:pipeline:start -->
 <p align="center">
   <picture>
-    <source media="(max-width: 767px)" srcset=".github/readme/pipeline-narrow.7555bbdf.svg">
-    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/pipeline-dark.7042a4f3.svg">
-    <img src=".github/readme/pipeline-light.86ec756a.svg" alt="How the lists are built. Sources. Public feeds: Blocklists that other projects publish, named in blocklists.conf. Own entries: Hosts this project blocks itself, kept in custom/. Weekly build, Sundays, 00:00 UTC: 1. Download every feed. 2. Keep each domain once. 3. Remove whitelisted hosts. 4. Hold a build that looks broken. Then Published lists: Committed to lists/. Then Your Pi-hole: Downloads the lists at its next gravity update.">
+    <source media="(max-width: 767px)" srcset=".github/readme/pipeline-narrow.7f9e28dd.svg">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/pipeline-dark.2c7ac5c1.svg">
+    <img src=".github/readme/pipeline-light.51aeded4.svg" alt="How the lists are built. Sources. Public feeds: Blocklists that other projects publish, named in blocklists.conf. Own entries: Hosts this project blocks itself, kept in custom/. Weekly build, Sundays, 00:00 UTC: 1. Download every feed. 2. Keep each domain once. 3. Remove whitelisted hosts. 4. Hold a build that looks broken. Then Published lists: Committed to lists/. Then Your Pi-hole: Downloads the lists at its next gravity update.">
   </picture>
 </p>
 <!-- graphic:pipeline:end -->
@@ -79,7 +79,7 @@ The build runs on GitHub Actions every Sunday and is scheduled for 00:00 UTC. Gi
 1. The build downloads every feed in [`blocklists.conf`](blocklists.conf). These are the public lists under [Sources](#sources) and this project's own entries in [`custom/`](custom).
 2. The [Pi-hole Blocklist Optimizer](https://github.com/zachlagden/Pi-hole-Blocklist-Optimizer) drops invalid entries, keeps each domain once and sorts the domains into the category lists. The build uses a pinned optimizer release and verifies its SHA-256 checksum first.
 3. The optimizer removes every host that [`whitelist.txt`](whitelist.txt) allows.
-4. A check compares each feed and the finished lists with the previous build. If `all_domains.txt` shrank by more than 10% and a feed failed to download, came back empty or lost more than half its entries, the build is held and the previous lists stay published.
+4. A check compares each feed and the finished lists with the previous build. If `all_domains.txt` shrank by more than 10% and a feed failed to download, came back empty or lost more than half its entries, the check holds the build, and the previous lists stay published.
 5. Otherwise the build commits the new lists to [`lists/`](lists) and updates the counts and the date in this README.
 
 ## Report a false positive or request a block
@@ -97,7 +97,7 @@ While you wait for a false positive to be fixed, you can allow the domain on you
 
 ## Sources
 
-The build reads 42 feeds from [`blocklists.conf`](blocklists.conf): 37 from the projects below and five that this project keeps in [`custom/`](custom). Every feed outside the NSFW lists also goes into `all_domains.txt`. Each source keeps its own licence.
+The build reads 42 feeds from [`blocklists.conf`](blocklists.conf): 37 from the projects below and 5 that this project keeps in [`custom/`](custom). Every feed outside the NSFW lists also goes into `all_domains.txt`. Each source keeps its own licence.
 
 | List | Source | Feeds used | Licence |
 |------|--------|------------|---------|

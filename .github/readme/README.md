@@ -5,7 +5,7 @@
 | File | Used when |
 | --- | --- |
 | `<name>-light.<hash>.svg`, `<name>-dark.<hash>.svg` | The screen is 768px wide or wider. The graphic is 840px wide, and the `<picture>` block picks light or dark. |
-| `<name>-narrow.<hash>.svg` | The screen is narrower than 768px. The graphic is 440px wide and stacks its parts, so the text stays readable on a phone. The file holds both colour schemes, and a media query inside it shows the one the browser prefers. |
+| `<name>-narrow.<hash>.svg` | The screen is narrower than 768px. The graphic is 360px wide and stacks its parts, so the text stays readable on a phone. The file holds both colour schemes, and a media query inside it shows the one the browser prefers. |
 
 The script also rewrites the `<picture>` block between the `graphic:<name>:start` and `graphic:<name>:end` markers in `../../README.md`, including the alt text, which it builds from the same data. Each `<source>` uses one simple media query.
 

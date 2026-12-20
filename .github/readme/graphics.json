@@ -40,7 +40,7 @@
     "title": "How the lists relate",
     "combined": {
       "file": "all_domains.txt",
-      "note": "These five lists combined, with each domain listed once",
+      "note": "These five lists, with each domain listed once",
       "categories": [
         {
           "file": "advertising.txt",

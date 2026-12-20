@@ -95,14 +95,11 @@ def combined_narrow(palette: Palette, combined: dict[str, Any], width: int) -> t
     inner = width - 2 * INSET
     header, cursor = header_narrow(palette, mono(combined["file"]), combined["note"], 0, width)
     parts = [header]
-    categories = combined["categories"]
-    for start in range(0, len(categories), 2):
-        row, tall = cell_row(palette, categories[start : start + 2], INSET, cursor, inner, NARROW_CELL)
-        parts.append(row)
+    for item in [*combined["categories"], combined["general"]]:
+        cell, tall = cell_row(palette, [item], INSET, cursor, inner, NARROW_CELL)
+        parts.append(cell)
         cursor += tall + CELL_GAP
-    general, tall = cell_row(palette, [combined["general"]], INSET, cursor, inner, NARROW_CELL)
-    parts.append(general)
-    height = cursor + tall + INSET
+    height = cursor - CELL_GAP + INSET
     return box(palette, 0, 0, width, height, 12, None, "wire") + "".join(parts), height
 
 

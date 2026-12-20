@@ -41,11 +41,11 @@ def render_wide(palette: Palette, data: dict[str, Any], width: int) -> tuple[str
 
 
 def render_narrow(palette: Palette, data: dict[str, Any], width: int) -> tuple[str, float]:
-    margin = 28
-    mark_axis = 64
+    margin = 24
+    mark_axis = 60
     title_lines = wrap(data["title"], width - 2 * margin, 30, TITLE_WEIGHT)
     statement_lines = wrap(data["statement"], width - 2 * margin, 15)
-    title_baseline = 152
+    title_baseline = 144
     statement_baseline = title_baseline + (len(title_lines) - 1) * 36 + 32
     height = statement_baseline + (len(statement_lines) - 1) * 22 + 30
     parts = [
