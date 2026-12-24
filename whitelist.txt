@@ -1,5 +1,5 @@
 # Zach's Lists - Default Whitelist
-# Last Updated: 20/12/2026 - Anchored the Reddit thumbnails regex with $
+# Last Updated: 24/12/2026 - Allowed docs.sentry.io, which keeps sentry.io an exact entry
 #
 # A bare entry also allows every subdomain. For a shared hosting platform (GitHub Pages, S3,
 # Cloud Storage, CDN edge hostnames) that would unblock every customer site on it, including
@@ -587,6 +587,9 @@ api.github.com
 # GitLab
 gitlab.com
 *.gitlab.com
+
+# Sentry (keeps feeds' ||sentry.io^ from blocking every subdomain, such as customer dashboards)
+docs.sentry.io
 
 # Intercom (chat widgets)
 intercom.io
