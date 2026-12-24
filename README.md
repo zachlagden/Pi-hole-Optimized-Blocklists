@@ -16,6 +16,8 @@ If a site you use is blocked, [report a false positive](#report-a-false-positive
 
 Most setups need one list. `all_domains.txt` blocks the most, so it is also the most likely to block a site you use. `comprehensive.txt` is smaller and merges two general-purpose lists, HaGeZi Pro and OISD Big.
 
+The lists are written for Pi-hole and need [Pi-hole Core 5.16 and FTL 5.22 or later](#what-the-lists-contain). They are not plain hosts files.
+
 <!-- graphic:lists:start -->
 <p align="center">
   <picture>
@@ -28,7 +30,7 @@ Most setups need one list. `all_domains.txt` blocks the most, so it is also the 
 
 Each name in the table links to the URL that Pi-hole needs.
 
-| List | What it blocks | Domains |
+| List | What it blocks | Entries |
 |------|----------------|--------:|
 | **[all_domains.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/all_domains.txt)** | Every list below except the two NSFW lists | 1,436,018 |
 | **[comprehensive.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/comprehensive.txt)** | HaGeZi Pro and OISD Big, merged | 355,275 |
@@ -43,6 +45,7 @@ Each name in the table links to the URL that Pi-hole needs.
 
 - `all_domains.txt` already contains the four category lists and `comprehensive.txt`. Add the category lists on their own only when you want some categories and not others.
 - The lists overlap, so their counts add up to more than `all_domains.txt`, which lists each domain once.
+- A count is a number of entries, not of blocked hostnames. A wildcard entry blocks a domain and all of its subdomains, and a list leaves out every entry that one of its own wildcards already covers.
 - `nsfw.txt` and `nsfw_abp.txt` block adult sites and are never part of `all_domains.txt`. Add one of them, not both. `nsfw_abp.txt` also blocks every subdomain of the domains it lists, and it is shorter because one wildcard rule covers a domain and all of its subdomains.
 
 To build a list from sources you pick yourself, use [Zach's Lists](https://lists.zachlagden.uk).
@@ -60,7 +63,14 @@ To build a list from sources you pick yourself, use [Zach's Lists](https://lists
 
 Pi-hole updates gravity by itself once a week, so it picks up each new build without further steps.
 
-The lists contain a small number of Adblock-style entries such as `||example.com^`, which block a domain and all of its subdomains. `nsfw_abp.txt` contains only entries of that kind. Pi-hole needs Core 5.16 and FTL 5.22 or later to read them. Both were released in March 2023.
+### What the lists contain
+
+A list holds two kinds of line. `0.0.0.0 example.com` blocks that one hostname. An Adblock-style wildcard entry, `||example.com^`, blocks the domain and all of its subdomains.
+
+Almost every entry in `comprehensive.txt` is a wildcard, because the build keeps the wildcard rules of HaGeZi Pro and OISD Big as their authors wrote them. About a quarter of `all_domains.txt` is wildcards, and so is every entry in `nsfw_abp.txt`. The other lists hold a small number, from this project's own entries.
+
+- Pi-hole needs Core 5.16 and FTL 5.22 or later to read wildcard entries. Both were released in March 2023. An older Pi-hole cannot use those lines, so it blocks far less than the list intends.
+- The lists are not plain hosts files. Software that reads one as a hosts file, such as an operating system's own `hosts` file, cannot use the wildcard lines.
 
 ## How it works
 
@@ -77,8 +87,8 @@ The lists contain a small number of Adblock-style entries such as `||example.com
 The build runs on GitHub Actions every Sunday and is scheduled for 00:00 UTC. GitHub often starts scheduled runs several hours late.
 
 1. The build downloads every feed in [`blocklists.conf`](blocklists.conf). These are the public lists under [Sources](#sources) and this project's own entries in [`custom/`](custom).
-2. The [Pi-hole Blocklist Optimizer](https://github.com/zachlagden/Pi-hole-Blocklist-Optimizer) drops invalid entries, keeps each domain once and sorts the domains into the category lists. The build uses a pinned optimizer release and verifies its SHA-256 checksum first.
-3. The optimizer removes every host that [`whitelist.txt`](whitelist.txt) allows.
+2. The [Pi-hole Blocklist Optimizer](https://github.com/zachlagden/Pi-hole-Blocklist-Optimizer) drops invalid entries, keeps each domain once and sorts the domains into the category lists. It leaves out an entry that a wildcard in the same list already covers. The build uses a pinned optimizer release and verifies its SHA-256 checksum first.
+3. The optimizer removes every host that [`whitelist.txt`](whitelist.txt) allows. Pi-hole cannot make an exception under a wildcard, so a wildcard that would cover an allowed host is published as an entry for its own domain only. The hostnames under it that a feed lists stay blocked, one entry each.
 4. A check compares each feed and the finished lists with the previous build. If `all_domains.txt` shrank by more than 10% and a feed failed to download, came back empty or lost more than half its entries, the check holds the build, and the previous lists stay published.
 5. Otherwise the build commits the new lists to [`lists/`](lists) and updates the counts and the date in this README.
 
@@ -98,6 +108,8 @@ While you wait for a false positive to be fixed, you can allow the domain on you
 ## Sources
 
 The build reads every feed in [`blocklists.conf`](blocklists.conf): the lists from the projects below, and the entries this project keeps in [`custom/`](custom). Every feed outside the NSFW lists also goes into `all_domains.txt`. Each source keeps its own licence.
+
+The build keeps wildcard rules as wildcards for HaGeZi Pro, OISD Big and this project's own entries. It reads every other feed as exact hostnames, so a wildcard rule in one of them blocks only the domain it names.
 
 | List | Source | Feeds used | Licence |
 |------|--------|------------|---------|
@@ -119,8 +131,8 @@ The build reads every feed in [`blocklists.conf`](blocklists.conf): the lists fr
 | `malicious.txt` | [ShadowWhisperer](https://github.com/ShadowWhisperer/BlockLists) | Scam, Malware | [Unlicense](https://github.com/ShadowWhisperer/BlockLists/blob/master/LICENSE) |
 | `suspicious.txt` | [UT1 blacklists](https://dsi.ut-capitole.fr/blacklists/) (via [Firebog](https://firebog.net)) | Cryptojacking | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | `suspicious.txt` | [KADhosts](https://github.com/PolishFiltersTeam/KADhosts) | KADhosts | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
-| `comprehensive.txt` | [HaGeZi DNS Blocklists](https://github.com/hagezi/dns-blocklists) | Pro | [GPL-3.0](https://github.com/hagezi/dns-blocklists/blob/main/LICENSE) |
-| `comprehensive.txt` | [OISD](https://oisd.nl) | Big | [GPL-3.0](https://github.com/sjhgvr/oisd/blob/main/LICENSE) |
+| `comprehensive.txt` | [HaGeZi DNS Blocklists](https://github.com/hagezi/dns-blocklists) | Pro, with its wildcard rules | [GPL-3.0](https://github.com/hagezi/dns-blocklists/blob/main/LICENSE) |
+| `comprehensive.txt` | [OISD](https://oisd.nl) | Big, with its wildcard rules | [GPL-3.0](https://github.com/sjhgvr/oisd/blob/main/LICENSE) |
 | `nsfw.txt`, `nsfw_abp.txt` | [OISD](https://oisd.nl) | NSFW | [GPL-3.0](https://github.com/sjhgvr/oisd/blob/main/LICENSE) |
 | `nsfw.txt`, `nsfw_abp.txt` | [StevenBlack hosts](https://github.com/StevenBlack/hosts) | Porn only | [MIT](https://github.com/StevenBlack/hosts/blob/master/license.txt) |
 | Every list except `comprehensive.txt` | This project's own entries in [`custom/`](custom) | One file for each category | [MIT](LICENCE) |

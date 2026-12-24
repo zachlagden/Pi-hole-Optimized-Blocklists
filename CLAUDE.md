@@ -12,10 +12,10 @@ People open issues to ask for a host to be blocked or to report a false positive
 
 | Path | What it holds |
 |---|---|
-| `blocklists.conf` | The upstream feeds, one `url\|name\|category` line each, with `\|abp` on feeds in Adblock format |
+| `blocklists.conf` | The upstream feeds, one `url\|name\|category` line each. `\|abp` marks the feeds whose `\|\|domain^` rules the build keeps as wildcards: HaGeZi Pro, OISD Big and the five `custom/` files. A wildcard rule in any other feed is read as the exact domain |
 | `whitelist.txt` | Hosts the build removes from every list. A bare domain also allows its subdomains, `*.domain` allows only the subdomains, and `/regex/` is a regular expression that must end with a fixed domain and `$` |
 | `custom/<category>.txt` | Hosts this project blocks itself, in `malicious`, `advertising`, `tracking`, `suspicious` and `nsfw`. `blocklists.conf` names these five files as feeds |
-| `lists/` | Build output, stored as Git LFS pointers: `all_domains.txt`, `advertising.txt`, `tracking.txt`, `malicious.txt`, `suspicious.txt`, `comprehensive.txt`, `nsfw.txt` and `nsfw_abp.txt`. `all_domains.txt` leaves out the two NSFW lists |
+| `lists/` | Build output, stored as Git LFS pointers: `all_domains.txt`, `advertising.txt`, `tracking.txt`, `malicious.txt`, `suspicious.txt`, `comprehensive.txt`, `nsfw.txt` and `nsfw_abp.txt`. `all_domains.txt` leaves out the two NSFW lists. A list holds `0.0.0.0 host` lines and `\|\|domain^` wildcard entries, and leaves out an entry that one of its own wildcards covers |
 | `.github/triage/` | The bot, a uv project on Python 3.12: code in `triage/`, offline tests in `tests/`, the prompt evals in `evals/`, and `feed-stats.json`, which holds each feed's size at the last build |
 | `.github/optimizer-pin` | The optimizer version and SHA-256 the build downloads |
 | `.github/readme/` | The README's graphics. `build.py` draws the SVG files from `graphics.json` and rewrites the `<picture>` blocks in `README.md` |
@@ -83,6 +83,8 @@ Text on the lines after the command is the closing message. For `/allow` it beco
 `/block` and `/allow` open a pull request, merge it at once and delete the branch. Before that they run the list checks on the edited file and refuse an edit that adds a problem. They also refuse a shared platform or a host that serves many users by path, a block that conflicts with `whitelist.txt`, and an `/allow` without `exact` on a hosting platform such as `github.io`. A refusal is a comment on the issue and changes nothing.
 
 ## Wildcards and the whitelist
+
+Almost every entry in `comprehensive.txt` is a wildcard, and so is about a quarter of `all_domains.txt` and all of `nsfw_abp.txt`. The other lists hold a small number, from `custom/`. Pi-hole needs Core 5.16 and FTL 5.22 (March 2023) or later to read a wildcard entry, and a list read as a plain hosts file has lines that cannot be used. An entry count is not a count of blocked hostnames, so a list can shrink while it blocks more.
 
 A `||domain^` entry blocks the domain and every subdomain, and Pi-hole has no exception syntax, so the optimizer never publishes a wildcard that covers a host `whitelist.txt` allows. It publishes that wildcard as an exact entry on its own domain instead. This is demotion. The hostnames under it that a feed lists stay blocked as exact entries unless the whitelist allows them, and its other subdomains are no longer blocked. The bot follows the same rules:
 
