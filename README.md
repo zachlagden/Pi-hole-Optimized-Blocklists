@@ -21,9 +21,9 @@ The lists are written for Pi-hole and need [Pi-hole Core 5.16 and FTL 5.22 or la
 <!-- graphic:lists:start -->
 <p align="center">
   <picture>
-    <source media="(max-width: 767px)" srcset=".github/readme/lists-narrow.c8d5f827.svg">
-    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/lists-dark.e1478c12.svg">
-    <img src=".github/readme/lists-light.7c381e41.svg" alt="How the lists relate. all_domains.txt: These five lists, with each domain listed once. It holds advertising.txt (advertising networks and ad servers), tracking.txt (analytics, telemetry and device trackers), malicious.txt (malware, phishing and scam hosts), suspicious.txt (cryptojacking and other suspect hosts), comprehensive.txt (general-purpose lists that span all four categories). Adult content: Opt-in and never part of all_domains.txt. Add one of the two, not both. The two are nsfw.txt (blocks each listed host) or nsfw_abp.txt (blocks each listed domain and all of its subdomains).">
+    <source media="(max-width: 767px)" srcset=".github/readme/lists-narrow.00c07ee6.svg">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/lists-dark.f7107788.svg">
+    <img src=".github/readme/lists-light.712dce2d.svg" alt="How the lists relate. all_domains.txt: These five lists, with each domain listed once. It holds advertising.txt (advertising networks and ad servers), tracking.txt (analytics, telemetry and device trackers), malicious.txt (malware, phishing and scam hosts), suspicious.txt (scam, fraud and other suspect hosts), comprehensive.txt (general-purpose lists that span all four categories). Adult content: Opt-in and never part of all_domains.txt. Add one of the two, not both. The two are nsfw.txt (blocks each listed host) or nsfw_abp.txt (blocks each listed domain and all of its subdomains).">
   </picture>
 </p>
 <!-- graphic:lists:end -->
@@ -37,7 +37,7 @@ Each name in the table links to the URL that Pi-hole needs.
 | **[advertising.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/advertising.txt)** | Ad networks and ad servers | 289,290 |
 | **[tracking.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/tracking.txt)** | Analytics, telemetry and device trackers | 24,072 |
 | **[malicious.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/malicious.txt)** | Malware, phishing and scam hosts | 1,109,106 |
-| **[suspicious.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/suspicious.txt)** | Cryptojacking and other suspect hosts | 62,863 |
+| **[suspicious.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/suspicious.txt)** | Scam, fraud and other suspect hosts | 62,863 |
 | **[nsfw.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/nsfw.txt)** | Adult sites, one entry per host | 568,559 |
 | **[nsfw_abp.txt](https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/nsfw_abp.txt)** | Adult sites as wildcard rules that also block subdomains | 536,627 |
 
@@ -128,8 +128,7 @@ The build keeps wildcard rules as wildcards for HaGeZi Pro, OISD Big and this pr
 | `malicious.txt` | [DandelionSprout](https://github.com/DandelionSprout/adfilt) | Anti-Malware List | [Dandelicence](https://github.com/DandelionSprout/adfilt/blob/master/LICENSE.md) |
 | `malicious.txt` | [malware-filter](https://gitlab.com/malware-filter/phishing-filter) | Phishing filter | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | `malicious.txt` | [malware-filter](https://gitlab.com/malware-filter/urlhaus-filter) | URLhaus filter, online hosts | [MIT](https://github.com/curbengh/urlhaus-filter/blob/main/LICENSE) |
-| `malicious.txt` | [ShadowWhisperer](https://github.com/ShadowWhisperer/BlockLists) | Scam, Malware | [Unlicense](https://github.com/ShadowWhisperer/BlockLists/blob/master/LICENSE) |
-| `suspicious.txt` | [UT1 blacklists](https://dsi.ut-capitole.fr/blacklists/) (via [Firebog](https://firebog.net)) | Cryptojacking | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| `malicious.txt` | [ShadowWhisperer](https://github.com/ShadowWhisperer/BlockLists) | Malware | [Unlicense](https://github.com/ShadowWhisperer/BlockLists/blob/master/LICENSE) |
 | `suspicious.txt` | [KADhosts](https://github.com/PolishFiltersTeam/KADhosts) | KADhosts | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | `comprehensive.txt` | [HaGeZi DNS Blocklists](https://github.com/hagezi/dns-blocklists) | Pro, with its wildcard rules | [GPL-3.0](https://github.com/hagezi/dns-blocklists/blob/main/LICENSE) |
 | `comprehensive.txt` | [OISD](https://oisd.nl) | Big, with its wildcard rules | [GPL-3.0](https://github.com/sjhgvr/oisd/blob/main/LICENSE) |
