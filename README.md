@@ -100,8 +100,9 @@ Open an issue with one of these forms:
 - [Block Domain](https://github.com/zachlagden/Pi-hole-Optimized-Blocklists/issues/new?template=block-domain.yml) for a malicious, advertising, tracking, suspicious or adult domain that the lists miss.
 - [Bug Report](https://github.com/zachlagden/Pi-hole-Optimized-Blocklists/issues/new?template=bug_report.yml) for a problem with the lists or the automation.
 - [Feature Request](https://github.com/zachlagden/Pi-hole-Optimized-Blocklists/issues/new?template=feature_request.yml) for an idea or an improvement.
+- [General](https://github.com/zachlagden/Pi-hole-Optimized-Blocklists/issues/new?template=general.yml) for a question, news about one of the [sources](#sources), or anything else.
 
-A bot collects evidence on each false-positive report and block request and posts it on the issue. The maintainer makes every decision. An accepted false positive goes into `whitelist.txt`, and an accepted block goes into `custom/<category>.txt`, which the build reads as one more feed. The change reaches the published lists at the next weekly build, and your Pi-hole at its next gravity update.
+A bot checks each issue and posts what it found. On a false-positive report or a block request that is evidence about the domain. On any other issue it is facts about the source, list or build the issue is about. The maintainer makes every decision. An accepted false positive goes into `whitelist.txt`, and an accepted block goes into `custom/<category>.txt`, which the build reads as one more feed. The change reaches the published lists at the next weekly build, and your Pi-hole at its next gravity update.
 
 While you wait for a false positive to be fixed, you can allow the domain on your own Pi-hole from the **Domains** page of the admin interface.
 
