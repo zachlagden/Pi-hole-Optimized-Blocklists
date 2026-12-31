@@ -10,6 +10,7 @@ from triage.email_reply import strip_email_reply
 
 API = "https://api.github.com"
 MARKER = "<!-- issue-triage-report -->"
+BUILD_WORKFLOW = "update-blocklists.yml"
 
 
 @dataclass
@@ -20,6 +21,21 @@ class Reporter:
     followers: int = 0
     other_filings: list[str] = field(default_factory=list)
     error: str | None = None
+
+
+@dataclass(frozen=True)
+class Repository:
+    slug: str
+    found: bool
+    archived: bool = False
+    pushed: str = ""
+
+
+@dataclass(frozen=True)
+class BuildRun:
+    conclusion: str
+    ran: str
+    url: str
 
 
 @dataclass(frozen=True)
@@ -116,6 +132,21 @@ class GitHub:
 
     def main_sha(self) -> str:
         return str(self._get(f"/repos/{self.repository}/git/ref/heads/main")["object"]["sha"])
+
+    def public_repository(self, slug: str) -> Repository:
+        response = self.client.get(f"/repos/{slug}")
+        if response.status_code == 404:
+            return Repository(slug, False)
+        response.raise_for_status()
+        data = response.json()
+        return Repository(slug, True, bool(data.get("archived")), str(data.get("pushed_at") or "")[:10])
+
+    def last_build(self) -> BuildRun | None:
+        path = f"/repos/{self.repository}/actions/workflows/{BUILD_WORKFLOW}/runs"
+        runs = self._get(path, branch="main", status="completed", per_page=1).get("workflow_runs") or []
+        if not runs:
+            return None
+        return BuildRun(str(runs[0].get("conclusion") or "unknown"), str(runs[0].get("run_started_at") or "")[:10], str(runs[0]["html_url"]))
 
     def pending_issues(self) -> list[dict]:
         found: list[dict] = []

@@ -10,7 +10,8 @@ import yaml
 
 from tests.test_claude_api import FAKE_KEY, REVIEW_REPLY, FakeApi, FakeGitHub, Webhook, failing, issue_run, message, replying
 from triage import __main__ as cli
-from triage import ai_review, titles
+from triage import ai_review, general_review, titles
+from triage.general_title import GENERAL_TITLE_PROMPT
 from triage.github_api import GitHub, ReadOnlyViolation
 from triage.issue_form import from_issue
 from triage.state import TriageState, parse_state
@@ -294,14 +295,16 @@ CLASSIFIED = {"type": "blocklist", "impact": "low"}
 def test_failed_title_call_does_not_fail_the_run_and_goes_on_the_discord_failure_line(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     FakeApi(monkeypatch, system_router({
         ai_review.CLASSIFY_PROMPT: CLASSIFIED | {"type": "bug"},
-        titles.TITLE_PROMPT: failing(529, "overloaded_error", "Fictional overload"),
+        general_review.GENERAL_PROMPT: {"topic": "lists", "impact": "low", "docs_sections": [], "missing": []},
+        GENERAL_TITLE_PROMPT: failing(529, "overloaded_error", "Fictional overload"),
     }))
     webhook = Webhook(monkeypatch)
     github, options = issue_run(monkeypatch, tmp_path, dry_run=False, body=BUG)
     github.raw["labels"] = [{"name": "bug"}]
     github.raw["title"] = "the acme download fails."
     assert cli.run_issue(options) == 0
-    assert github.writes == [("labels", 7, {"impact: low"}, set()), ("title", 7, "[Bug] The acme download fails")]
+    assert github.writes[:2] == [("labels", 7, {"impact: low"}, set()), ("title", 7, "[Bug] The acme download fails")]
+    assert [write[0] for write in github.writes] == ["labels", "title", "report"]
     [payload] = webhook.payloads
     assert "An AI call failed in this run" in payload["content"]
     assert payload["embeds"][0]["title"] == "#7 [Bug] The acme download fails"
@@ -471,6 +474,52 @@ def test_issue_forms_start_titles_with_the_standard_prefix(template: str, label:
     assert form["title"] == title == titles.TYPE_PREFIXES[label] + " "
 
 
+@pytest.mark.parametrize("reply", [
+    "", "None", "none.", "Issue body only links to a Reddit thread and a mirror domain", "Report gives no details", "No description given",
+    "The form is empty", "Reporter only provides a link",
+])
+@pytest.mark.parametrize("label,prefix", [("bug", "[Bug]"), ("general", "[General]"), ("whitelist", "[False Positive]")])
+def test_a_title_about_the_writing_gives_way_to_the_reporters_words(monkeypatch: pytest.MonkeyPatch, reply: str, label: str, prefix: str) -> None:
+    api = FakeApi(monkeypatch, replying({"text": reply}))
+    plan = planned(raw(label, "just a heads up", "See the link."), api_key=FAKE_KEY)
+    assert plan.title == f"{prefix} Just a heads up" and plan.error is None and plan.part == "" and len(api.requests) == 1
+
+
+@pytest.mark.parametrize("reply", ["Issue template has the wrong category", "Reports of outages on nsfw.txt", "Format of the NSFW list changed"])
+def test_a_title_about_the_project_is_kept(monkeypatch: pytest.MonkeyPatch, reply: str) -> None:
+    FakeApi(monkeypatch, replying({"text": reply}))
+    assert planned(raw("general", "hello", "Some words."), api_key=FAKE_KEY).title == f"[General] {reply}"
+
+
+@pytest.mark.parametrize("reply,expected", [
+    ('"text": "Publish the lists in Acme format"', "Publish the lists in Acme format"),
+    ('{"text": "Publish the lists in Acme format"}', "Publish the lists in Acme format"),
+    ('Text: "Publish the lists in Acme format', "Publish the lists in Acme format"),
+    ("Text: files lose their last line", "Text: files lose their last line"),
+])
+def test_a_reply_that_repeats_its_own_key_is_unwrapped(monkeypatch: pytest.MonkeyPatch, reply: str, expected: str) -> None:
+    FakeApi(monkeypatch, replying({"text": reply}))
+    assert planned(raw("enhancement", "hello", FEATURE), api_key=FAKE_KEY).title == f"[Feature] {expected}"
+
+
+def test_an_unclear_title_is_asked_for_again_on_the_next_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    FakeApi(monkeypatch, replying({"text": ""}))
+    issue = raw("general", "[General] FYI", "See the link.")
+    state = TriageState()
+    titles.record(state, planned(issue, api_key=FAKE_KEY))
+    FakeApi(monkeypatch, replying({"text": "Tidewater Lists moved to a new address"}))
+    later = planned(issue, state, api_key=FAKE_KEY, rerun=True)
+    assert later.title == "[General] Tidewater Lists moved to a new address" and later.change
+
+
+def test_domain_and_other_issues_use_their_own_title_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
+    api = FakeApi(monkeypatch, replying({"text": "Acme app stopped loading"}))
+    for label, prompt in (("whitelist", titles.TITLE_PROMPT), ("blocklist", titles.TITLE_PROMPT), ("bug", GENERAL_TITLE_PROMPT),
+                          ("enhancement", GENERAL_TITLE_PROMPT), ("general", GENERAL_TITLE_PROMPT)):
+        planned(raw(label, "Acme", "Acme broke."), api_key=FAKE_KEY)
+        assert api.body["system"] == prompt
+
+
 def test_an_untouched_form_title_is_not_read_as_a_domain_or_a_summary() -> None:
     for label, prefix in titles.TYPE_PREFIXES.items():
         issue = raw(label, f"{prefix} ", "")
@@ -478,10 +527,11 @@ def test_an_untouched_form_title_is_not_read_as_a_domain_or_a_summary() -> None:
         assert titles.reporter_summary(issue["title"], label) == ""
 
 
-def test_prompt_examples_follow_the_standard() -> None:
-    examples = [line.removeprefix("Text: ") for line in titles.TITLE_PROMPT.splitlines() if line.startswith("Text: ")]
-    assert 4 <= len(examples) <= 6
+@pytest.mark.parametrize("prompt", [titles.TITLE_PROMPT, GENERAL_TITLE_PROMPT])
+def test_prompt_examples_follow_the_standard(prompt: str) -> None:
+    examples = [line.removeprefix("Text: ") for line in prompt.splitlines() if line.startswith("Text: ")]
+    assert 3 <= len(examples) <= 6
     for text in examples:
         assert text.startswith("none, so") or titles.plain(text, 60) == text
     for real in ("ticketmaster", "adspower", "microsoft", "openssl"):
-        assert real not in titles.TITLE_PROMPT.lower()
+        assert real not in prompt.lower()

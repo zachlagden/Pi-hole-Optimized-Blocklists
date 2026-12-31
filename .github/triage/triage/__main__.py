@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TypeVar
 
 from triage import (
-    ai_review, command_runner, dns_chain, domain_extraction, lint, live, page_hosts, published, render, reputation, rerun,
+    ai_review, command_runner, dns_chain, domain_extraction, general, lint, live, page_hosts, published, render, reputation, rerun,
     scheduled, screenshot, signals, titles, verdict, wayback,
 )
 from triage.coverage import active_custom_matches, build_coverage, custom_wildcards, overridden_above
@@ -219,13 +219,10 @@ def run_issue(options: argparse.Namespace) -> int:
     current = {label["name"] for label in issue["labels"]}
     request = from_issue(issue)
     request.thread = github.thread(issue)
+    if request.kind == "other":
+        return run_general(github, discord, options, issue, request, classification, type_plan, previous, api_key)
     today = datetime.now(UTC).date()
     title = titles.plan(issue, request, previous, api_key, bool(getattr(options, "rerun", False)), options.dry_run)
-    if request.kind == "other":
-        impact_plan = plan_impact(current, classification.impact, classification.impact_reason) if classification else LabelPlan()
-        embed = plain_embed(request.number, title.shown, issue["html_url"], "other", request.body[:1500])
-        failures = ai_failures(classification, title=title)
-        return deliver(github, discord, options, request.number, None, embed, None, merge(type_plan, impact_plan), None, failures, title)
     extraction = None
     if request.domain is None:
         extraction = domain_extraction.extract(request, Path(options.repo_root), api_key, previous.domain if previous else "")
@@ -247,6 +244,24 @@ def run_issue(options: argparse.Namespace) -> int:
     failures = ai_failures(classification, review, title, extraction)
     lead = verdict.build(evidence, found).line()
     return deliver(github, discord, options, request.number, comment, embed, png, plan, text, failures, title, lead)
+
+
+def run_general(
+    github: GitHub, discord: Discord | None, options: argparse.Namespace, issue: dict, request: IssueRequest,
+    classification: ai_review.Classification | None, type_plan: LabelPlan, previous: TriageState | None, api_key: str | None,
+) -> int:
+    found = general.triage(
+        issue, request, github, Path(options.repo_root), api_key, previous, classification, type_plan, options.trigger,
+        bool(getattr(options, "rerun", False)), options.dry_run,
+    )
+    failures = ai_failures(classification, title=found.title)
+    if found.view and found.view.error:
+        failures.append(f"Issue review: {found.view.error}")
+    text = f"Re-triaged after {options.trigger or 'a manual request'}." if previous else None
+    return deliver(
+        github, discord, options, request.number, found.comment, found.embed, None, merge(type_plan, found.labels), text, failures,
+        found.title, found.lead,
+    )
 
 
 def run_invalid_domain(
@@ -276,16 +291,14 @@ def run_check(options: argparse.Namespace) -> int:
     github = GitHub.from_env()
     issue = github.issue(options.number)
     request = from_issue(issue)
-    if request.kind == "other":
-        ping_reply(options, github, issue)
-        scheduled.write_outputs(False, "", "not a domain issue")
-        return 0
     thread = github.thread(issue)
     previous = parse_state((github.report(options.number) or {}).get("body"))
     api_key = None if options.no_ai else os.environ.get("ANTHROPIC_API_KEY")
     result = rerun.check(issue, request, thread, previous, api_key)
     print(f"re-run: {result.run} ({result.reason})")
     scheduled.write_outputs(result.run, result.trigger, result.reason)
+    if request.kind == "other" and not result.run:
+        ping_reply(options, github, issue)
     if result.ai_error:
         ping_ai_failure(options, issue, f"Re-run usefulness check: {result.ai_error}")
     return 0

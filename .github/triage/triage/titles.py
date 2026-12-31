@@ -5,11 +5,12 @@ from dataclasses import dataclass, replace
 
 from triage import ai_review
 from triage.domains import clean_domain, registrable, split_suffix
+from triage.general_title import GENERAL_TITLE_PROMPT, says_nothing, unwrapped
 from triage.issue_form import IssueRequest, parse_sections
 from triage.publication_safety import safe_data
 from triage.state import TriageState
 
-TYPE_PREFIXES = {"blocklist": "[Block]", "whitelist": "[False Positive]", "bug": "[Bug]", "enhancement": "[Feature]"}
+TYPE_PREFIXES = {"blocklist": "[Block]", "whitelist": "[False Positive]", "bug": "[Bug]", "enhancement": "[Feature]", "general": "[General]"}
 DOMAIN_TYPES = {"blocklist", "whitelist"}
 MAX_TITLE_LENGTH = 79
 MAX_SERVICE_WORDS = 5
@@ -355,19 +356,22 @@ def type_label(issue: dict) -> str | None:
     return next((name for name in TYPE_PREFIXES if name in names), None)
 
 
-def _ask(part: str, stem: str, request: IssueRequest, api_key: str) -> str:
+def _ask(part: str, kind: str, stem: str, request: IssueRequest, api_key: str, context: str) -> str:
     issue = safe_data({"title": request.title, "service_answer": request.service, "body": request.body[:ISSUE_TEXT_LIMIT]})
-    content = f"<untrusted source=\"issue\">\n{issue}\n</untrusted>\n\n<wanted>{part}</wanted>\nTitle so far: {stem}"
-    data = ai_review._call_json("title", TITLE_PROMPT, content, TITLE_SCHEMA, api_key, ai_review.SMALL_EFFORT, ai_review.CLASSIFIER_MAX_TOKENS)
+    content = f"<untrusted source=\"issue\">\n{issue}\n</untrusted>\n\n{context}<wanted>{part}</wanted>\nTitle so far: {stem}"
+    prompt = TITLE_PROMPT if kind in DOMAIN_TYPES else GENERAL_TITLE_PROMPT
+    data = ai_review._call_json("title", prompt, content, TITLE_SCHEMA, api_key, ai_review.SMALL_EFFORT, ai_review.CLASSIFIER_MAX_TOKENS)
     text = data.get("text")
     if not isinstance(text, str):
         raise ai_review.AIUnavailable("invalid_output", "the reply had no title text")
     return text
 
 
-def _model_text(part: str, kind: str, stem: str, request: IssueRequest, api_key: str) -> tuple[str, str | None]:
+def _model_text(part: str, kind: str, stem: str, request: IssueRequest, api_key: str, context: str) -> tuple[str, str | None]:
     try:
-        reply = _ask(part, stem, request, api_key)
+        reply = unwrapped(_ask(part, kind, stem, request, api_key, context))
+        if part == SUMMARY and says_nothing(reply):
+            return "", None
         text = service_words(reply) if part == SERVICE else summary(reply, kind)
         if part == SUMMARY and not text:
             raise ai_review.AIUnavailable("invalid_output", "the title summary was empty after cleaning")
@@ -391,7 +395,7 @@ def _wanted_part(kind: str, domains: list[str]) -> str:
     return SERVICE if kind == "whitelist" else ""
 
 
-def _written(part: str, kind: str, domains: list[str], request: IssueRequest, kept: TitlePlan, api_key: str | None) -> Written:
+def _written(part: str, kind: str, domains: list[str], request: IssueRequest, kept: TitlePlan, api_key: str | None, context: str) -> Written:
     if not part:
         return Written()
     if kept.recorded and kept.part == part:
@@ -399,11 +403,14 @@ def _written(part: str, kind: str, domains: list[str], request: IssueRequest, ke
     if not api_key:
         return Written()
     prefix = TYPE_PREFIXES[kind]
-    text, error = _model_text(part, kind, _stem(prefix, domains) if domains else prefix, request, api_key)
-    return Written(text, "" if error else part, error)
+    text, error = _model_text(part, kind, _stem(prefix, domains) if domains else prefix, request, api_key, context)
+    unclear = part == SUMMARY and not text
+    return Written(text, "" if error or unclear else part, error)
 
 
-def plan(issue: dict, request: IssueRequest, previous: TriageState | None, api_key: str | None, rerun: bool, dry_run: bool) -> TitlePlan:
+def plan(
+    issue: dict, request: IssueRequest, previous: TriageState | None, api_key: str | None, rerun: bool, dry_run: bool, context: str = "",
+) -> TitlePlan:
     current = str(issue.get("title") or "")
     kept = TitlePlan(
         current=current,
@@ -419,7 +426,7 @@ def plan(issue: dict, request: IssueRequest, previous: TriageState | None, api_k
         return replace(kept, note=left_alone)
     domains = request_domains(request) if kind in DOMAIN_TYPES else []
     part = _wanted_part(kind, domains)
-    written = _written(part, kind, domains, request, kept, api_key)
+    written = _written(part, kind, domains, request, kept, api_key, context)
     text = written.text if written.part or part != SUMMARY else reporter_summary(current, kind)
     title = build(kind, domains, request.category, text)
     result = replace(kept, title=title, error=written.error)

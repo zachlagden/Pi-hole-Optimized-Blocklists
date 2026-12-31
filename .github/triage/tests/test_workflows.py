@@ -53,7 +53,7 @@ def test_workflows_parse_actions_triggers_and_step_structure() -> None:
 def test_normal_issue_jobs_are_read_only_and_never_save_caches() -> None:
     content = workflow("issue-triage.yml")
     assert set(content["on"]) == {"issues", "issue_comment", "workflow_dispatch"}
-    assert content["permissions"] == {"contents": "read", "issues": "write"}
+    assert content["permissions"] == {"actions": "read", "contents": "read", "issues": "write"}
     for name in ("triage", "update"):
         job = content["jobs"][name]
         assert job.get("permissions", content["permissions"])["contents"] == "read"

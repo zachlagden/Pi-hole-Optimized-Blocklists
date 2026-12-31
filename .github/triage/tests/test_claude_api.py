@@ -18,6 +18,7 @@ from triage import __main__ as cli
 from triage import ai_review, allow_reply, buildcheck, command_runner, commands, discord, fp_review, render, rerun, scheduled
 from triage.commands import Command
 from triage.evidence import Evidence
+from triage.general_evidence import GeneralEvidence
 from triage.github_api import GitHub, ReadOnlyViolation, ThreadComment
 from triage.issue_form import IssueRequest, from_issue
 from triage.live import Fetch
@@ -358,6 +359,7 @@ def issue_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, dry_run: bool, bo
     github = FakeGitHub(raw)
     monkeypatch.setattr(cli.GitHub, "from_env", lambda read_only=False: github)
     monkeypatch.setattr(cli, "gather", lambda *args: evidence())
+    monkeypatch.setattr(cli.general, "gather", lambda request, *args: GeneralEvidence(request, "Acme/lists"))
     monkeypatch.setenv("ANTHROPIC_API_KEY", FAKE_KEY)
     options = argparse.Namespace(number=7, no_ai=False, repo_root=str(tmp_path), trigger="", no_discord=False,
                                  dry_run=dry_run, rerun=False, out=str(tmp_path / "out"))
@@ -409,11 +411,12 @@ def test_classification_failure_on_a_non_domain_issue_pings(monkeypatch: pytest.
     webhook = Webhook(monkeypatch)
     github, options = issue_run(monkeypatch, tmp_path, dry_run=False, body="The build is broken")
     github.raw["labels"] = [{"name": "bug"}]
-    assert cli.run_issue(options) == 0 and github.writes == [("title", 7, "[Bug] Acme block report")]
+    assert cli.run_issue(options) == 0
+    assert github.writes[0] == ("title", 7, "[Bug] Acme block report") and [write[0] for write in github.writes] == ["title", "report"]
     [payload] = webhook.payloads
     assert payload["content"].startswith("<@424242> ") and "An AI call failed" in payload["content"]
     expected = "AuthenticationError: the API key was rejected (HTTP 401, authentication_error: invalid x-api-key)"
-    assert payload["embeds"][0]["fields"][0]["value"] == f"Issue classification: {expected}\nIssue title: {expected}"
+    assert payload["embeds"][0]["fields"][0]["value"] == f"Issue classification: {expected}\nIssue title: {expected}\nIssue review: {expected}"
 
 
 def test_dry_run_sends_nothing_and_fails_when_the_ai_is_unavailable(
