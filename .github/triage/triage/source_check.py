@@ -1,4 +1,5 @@
 import json
+import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -95,11 +96,15 @@ def readme_address(feed: Source, repository: str) -> str:
     return f"https://raw.githubusercontent.com/{repository}/{ref}/README.md"
 
 
+def names_host(text: str, host: str) -> bool:
+    return re.search(rf"(?<![\w.-]){re.escape(host.lower())}(?![\w-]|\.\w)", text.lower()) is not None
+
+
 def readme_names(client: httpx.Client, address: str, host: str, budget: RequestBudget) -> bool | None:
     response = bounded_get(client, address, budget=budget)
     if response.error or response.status != 200:
         return None
-    return host in response.text.lower()
+    return names_host(response.text, host)
 
 
 def _budget(feeds: int) -> RequestBudget:

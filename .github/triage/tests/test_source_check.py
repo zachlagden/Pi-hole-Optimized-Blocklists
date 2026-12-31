@@ -10,7 +10,7 @@ from triage.general_evidence import GeneralEvidence, gather, named_lists
 from triage.general_review import LISTS, OTHER, SOURCE, WEBSITE, View
 from triage.github_api import GitHub, Repository
 from triage.issue_form import IssueRequest
-from triage.source_check import SourceCheck
+from triage.source_check import SourceCheck, names_host
 
 LIST_URL = "https://media.githubusercontent.com/media/zachlagden/Pi-hole-Optimized-Blocklists/main/lists/all_domains.txt"
 NAMES = ("pro", "tif", "fake", "roku", "ads")
@@ -188,3 +188,14 @@ def test_the_github_client_reads_a_repository_and_the_last_build() -> None:
     evidence = GeneralEvidence(request(), build=build)
     assert general_steps.next_step(View(LISTS), LISTS, evidence) == "Read the log of the last list build, which failed."
     assert general_steps.fallback_topic("general", evidence) == OTHER
+
+
+@pytest.mark.parametrize(("host", "named"), [
+    ("lists.tidewater.example", True),
+    ("tidewater.example", False),
+    ("water.example", False),
+    ("lists.tidewater.exam", False),
+])
+def test_a_readme_names_a_host_only_when_the_whole_name_matches(host: str, named: bool) -> None:
+    text = "Use [the mirror](https://Lists.Tidewater.example/new) or lists.tidewater.example."
+    assert names_host(text, host) is named
