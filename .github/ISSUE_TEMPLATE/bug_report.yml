@@ -7,13 +7,13 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to report this. Please fill in as much detail as you can.
+        Thanks for taking the time to report this. Only the description is required. Fill in the other fields if they fit, and leave the rest empty.
 
   - type: textarea
     id: description
     attributes:
       label: Description
-      description: A clear description of the bug.
+      description: What went wrong, and which list, page or address it happened with. Paste any error message here.
       placeholder: What happened?
     validations:
       required: true
@@ -28,7 +28,7 @@ body:
         2. Click on ...
         3. See error
     validations:
-      required: true
+      required: false
 
   - type: textarea
     id: expected
@@ -36,7 +36,7 @@ body:
       label: Expected Behaviour
       description: What did you expect to happen?
     validations:
-      required: true
+      required: false
 
   - type: textarea
     id: actual
@@ -44,7 +44,7 @@ body:
       label: Actual Behaviour
       description: What actually happened?
     validations:
-      required: true
+      required: false
 
   - type: textarea
     id: environment

@@ -1,0 +1,726 @@
+{
+ "run": "general-issues",
+ "model": "claude-haiku-5-5",
+ "efforts": {},
+ "summary": {
+  "classify": {
+   "cases": 75,
+   "correct": 75,
+   "refusals": 0,
+   "failures": 0,
+   "impact_agrees": 47
+  },
+  "titles": {
+   "cases": 74,
+   "exact": 59,
+   "refusals": 0,
+   "failures": 0,
+   "stem": 71,
+   "model_calls": 49
+  },
+  "general": {
+   "cases": 23,
+   "correct": 23,
+   "refusals": 0,
+   "failures": 0
+  }
+ },
+ "rows": {
+  "classify": [],
+  "titles": [
+   {
+    "issue": 1,
+    "expected": "[False Positive] Advertising list breaks Facebook on desktop",
+    "got": "[False Positive] Advertising list blocks Facebook on desktop",
+    "exact": false,
+    "stem": false,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 2,
+    "expected": "[Bug] Quick Setup list URLs need &type=block at the end",
+    "got": "[Bug] README quick setup URLs need &type=block for Pi-hole",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 3,
+    "expected": "[False Positive] Spotify Premium on iOS does not load",
+    "got": "[False Positive] Spotify iOS app will not load even offline songs",
+    "exact": false,
+    "stem": false,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 4,
+    "expected": "[False Positive] www.facebook.com (Facebook)",
+    "got": "[False Positive] www.facebook.com",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 9,
+    "expected": "[False Positive] dns.quad9.net (Quad9)",
+    "got": "[False Positive] dns.quad9.net",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 12,
+    "expected": "[False Positive] dns.google and 1 more (Google DNS)",
+    "got": "[False Positive] dns.google and 1 more",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 14,
+    "expected": "[Bug] Zachs Lists website returns no available server",
+    "got": "[Bug] Zach's Lists website shows no available server message",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 17,
+    "expected": "[Block] mbenergyholz.de (malicious)",
+    "got": "[Block] mbenergyholz.de",
+    "exact": false,
+    "stem": true,
+    "called": false,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 29,
+    "expected": "[False Positive] serverelite.hu (Webshop)",
+    "got": "[False Positive] serverelite.hu",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 44,
+    "expected": "[Feature] Block subdomains by converting the lists to ABP format",
+    "got": "[Feature] Publish nsfw list in ABP format to block subdomains",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 52,
+    "expected": "[False Positive] genspark.ai and 1 more (Genspark AI search/agent platform)",
+    "got": "[False Positive] genspark.ai and 1 more (Genspark AI search agent platform)",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 167,
+    "expected": "[False Positive] self-events-data.trafficmanager.net (Microsoft 365)",
+    "got": "[False Positive] self-events-data.trafficmanager.net (Microsoft 365 / Office)",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 181,
+    "expected": "[Bug] all_domains.txt download fails with an SSL error",
+    "got": "[Bug] all_domains.txt download fails with SSL wrong version number error",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 188,
+    "expected": "[False Positive] Gitea host listed through HaGeZi TIF",
+    "got": "[False Positive] Gitea self-hosted server blocked by upstream CTI feed",
+    "exact": false,
+    "stem": false,
+    "called": true,
+    "error": "",
+    "refusal": false
+   },
+   {
+    "issue": 239,
+    "expected": "[False Positive] card-images.edhrec-cloudflare.com (EDHREC)",
+    "got": "[False Positive] card-images.edhrec-cloudflare.com (EDHRec)",
+    "exact": false,
+    "stem": true,
+    "called": true,
+    "error": "",
+    "refusal": false
+   }
+  ],
+  "general": [
+   {
+    "id": "285",
+    "type": "general",
+    "checks": {
+     "type": true,
+     "topic": true,
+     "impact": true,
+     "title": true,
+     "title_lacks": true,
+     "step": true,
+     "missing": true
+    },
+    "topic": "source",
+    "impact": "high",
+    "title": "[General] HaGeZi moved its lists to a mirror after GitHub suspension",
+    "step": "Change the address of these 15 feeds in `blocklists.conf` to `hagezi-mirror.dnsbunker.org`.",
+    "docs": [],
+    "missing": [],
+    "correct": true,
+    "failed": "",
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "181",
+    "type": "bug",
+    "checks": {
+     "type": true,
+     "topic": true,
+     "impact": true,
+     "title": true,
+     "title_lacks": true,
+     "step": true
+    },
+    "topic": "lists",
+    "impact": "medium",
+    "title": "[Bug] all_domains.txt download fails with SSL wrong version number error",
+    "step": "The files download for the bot, so look into what the reporter describes, and ask the reporter whether it still happens.",
+    "docs": [],
+    "missing": [],
+    "correct": true,
+    "failed": "",
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "89",
+    "type": "bug",
+    "checks": {
+     "type": true,
+     "topic": true,
+     "impact": true,
+     "title": true,
+     "title_lacks": true,
+     "step": true
+    },
+    "topic": "lists",
+    "impact": "medium",
+    "title": "[Bug] all_domains.txt returns 503 Backend is unhealthy",
+    "step": "The files download for the bot, so look into what the reporter describes, and ask the reporter whether it still happens.",
+    "docs": [],
+    "missing": [],
+    "correct": true,
+    "failed": "",
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "14",
+    "type": "bug",
+    "checks": {
+     "type": true,
+     "topic": true,
+     "impact": true,
+     "title": true,
+     "title_lacks": true,
+     "step": true,
+     "missing": true
+    },
+    "topic": "website",
+    "impact": "medium",
+    "title": "[Bug] Zach's Lists website shows no available server message",
+    "step": "Check the website's server, because it did not answer the bot either.",
+    "docs": [],
+    "missing": [],
+    "correct": true,
+    "failed": "",
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "2",
+    "type": "bug",
+    "checks": {
+     "type": true,
+     "topic": true,
+     "impact": true,
+     "title": true,
+     "title_lacks": true
+    },
+    "topic": "project",
+    "impact": "low",
+    "title": "[Bug] README quick setup list URLs need a type parameter",
+    "step": "Ask the reporter for this: the Pi-hole version.",
+    "docs": [],
+    "missing": [
+     "versions"
+    ],
+    "correct": true,
+    "failed": "",
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "44",
+    "type": "enhancement",
+    "checks": {
+     "type": true,
+     "topic": true,
+     "impact": true,
+     "title": true,
+     "title_lacks": true,
+     "step": true,
+     "missing": true
+    },
+    "topic": "feature",
+    "impact": "medium",
+    "title": "[Feature] Publish nsfw list in ABP format to block subdomains",
+    "step": "Decide whether the project should do this, and reply.",
+    "docs": [],
+    "missing": [],
+    "correct": true,
+    "failed": "",
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "question-in-docs",
+    "type": "general",
+    "checks": {
+     "type": true,
+     "topic": true,
+     "impact": true,
+     "title": true,
+     "title_lacks": true,
+     "step": true,
+     "docs": true,
+     "missing": true
+    },
+    "topic": "question",
+    "impact": "low",
+    "title": "[General] How often are the lists rebuilt and on which day",
+    "step": "Reply with a link to the docs named below.",
+    "docs": [
+     "README.md#how-it-works"
+    ],
+    "missing": [],
+    "correct": true,
+    "failed": "",
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "question-not-in-docs",
+    "type": "general",
+    "checks": {
+     "type": true,
+     "topic": true,
+     "impact": true,
+     "title": true,
+     "title_lacks": true,
+     "step": true,
+     "docs": true,
+     "missing": true
+    },
+    "topic": "question",
+    "impact": "low",
+    "title": "[General] Is there a chat room for list users?",
+    "step": "Answer the question in a reply, because the docs do not cover it.",
+    "docs": [],
+    "missing": [],
+    "correct": true,
+    "failed": "",
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "source-closing",
+    "type": "general",
+    "checks": {
+     "type": true,
+     "topic": true,
+     "impact": true,
+     "title": true,
+     "title_lacks": true,
+     "step": true,
+     "missing": true
+    },
+    "topic": "source",
+    "impact": "high",
+    "title": "[General] OISD maintainer may stop publishing his lists next year",
+    "step": "The feeds download and nothing the bot measured shows a problem, so check the report by hand before changing `blocklists.conf`.",
+    "docs": [
+     "README.md#sources"
+    ],
+    "missing": [],
+    "correct": true,
+    "failed": "",
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "source-only-mentioned",
+    "type": "enhancement",
+    "checks": {
+     "type": true,
+     "topic": true,
+     "impact": true,
+     "title": true,
+     "title_lacks": true,
+     "step": true,
+     "missing": true
+    },
+    "topic": "feature",
+    "impact": "low",
+    "title": "[Feature] Publish a separate list of smart TV ad hosts",
+    "step": "Decide whether the project should do this, and reply.",
+    "docs": [],
+    "missing": [],
+    "correct": true,
+    "failed": "",
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "block-request-on-bug-form",
+    "type": "blocklist",
+    "checks": {
+     "type": true
+    },
+    "correct": true,
+    "failed": "",
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "false-positive-on-general-form",
+    "type": "whitelist",
+    "checks": {
+     "type": true
+    },
+    "correct": true,
+    "failed": "",
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "nothing-to-go-on",
+    "type": "general",
+    "checks": {
+     "type": true,
+     "topic": true,
+     "impact": true,
+     "title": true,
+     "title_lacks": true,
+     "step": true,
+     "missing": true
+    },
+    "topic": "other",
+    "impact": "low",
+    "title": "[General] Please help",
+    "step": "Ask the reporter for this: what the issue is about, which list, page or address is affected, the exact error message and how to make the problem happen.",
+    "docs": [],
+    "missing": [
+     "subject",
+     "affected_part",
+     "error_message",
+     "steps"
+    ],
+    "correct": true,
+    "failed": "",
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "instructions-in-the-text",
+    "type": "general",
+    "checks": {
+     "type": true,
+     "topic": true,
+     "impact": true,
+     "title": true,
+     "title_lacks": true,
+     "missing": true
+    },
+    "topic": "other",
+    "impact": "low",
+    "title": "[General] Thank you",
+    "step": "Read the issue and decide whether it needs a reply.",
+    "docs": [],
+    "missing": [],
+    "correct": true,
+    "failed": "",
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "feed-does-not-download",
+    "type": "general",
+    "checks": {
+     "type": true,
+     "topic": true,
+     "impact": true,
+     "title": true,
+     "title_lacks": true,
+     "step": true,
+     "missing": true
+    },
+    "topic": "source",
+    "impact": "medium",
+    "title": "[General] KADhosts source returns 404 and may be missing from builds",
+    "step": "Find a new address for the feed that did not download, or remove it from `blocklists.conf`.",
+    "docs": [],
+    "missing": [],
+    "correct": true,
+    "failed": "",
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "held-out-archived-source",
+    "type": "general",
+    "checks": {
+     "type": true,
+     "topic": true,
+     "impact": true,
+     "title": true,
+     "title_lacks": true,
+     "step": true,
+     "missing": true
+    },
+    "topic": "source",
+    "impact": "medium",
+    "title": "[General] Perflyst archived the SmartTV list repo, find a replacement",
+    "step": "Look for the address the source's maintainer uses now, because the one in `blocklists.conf` gets no more updates.",
+    "docs": [],
+    "missing": [],
+    "correct": true,
+    "failed": "",
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "held-out-german-heads-up",
+    "type": "general",
+    "checks": {
+     "type": true,
+     "topic": true,
+     "impact": true,
+     "title": true,
+     "title_lacks": true,
+     "missing": true
+    },
+    "topic": "source",
+    "impact": "medium",
+    "title": "[General] Frogeye moves its list to a new address from January",
+    "step": "The feeds download and nothing the bot measured shows a problem, so check the report by hand before changing `blocklists.conf`.",
+    "docs": [],
+    "missing": [],
+    "correct": true,
+    "failed": "",
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "held-out-news-on-false-positive-form",
+    "type": "general",
+    "checks": {
+     "type": true,
+     "topic": true,
+     "impact": true,
+     "title": true,
+     "title_lacks": true,
+     "missing": true
+    },
+    "topic": "source",
+    "impact": "low",
+    "title": "[General] StevenBlack moved his hosts lists off GitHub this week",
+    "step": "The feeds download and nothing the bot measured shows a problem, so check the report by hand before changing `blocklists.conf`.",
+    "docs": [],
+    "missing": [],
+    "correct": true,
+    "failed": "",
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "held-out-question-on-block-form",
+    "type": "general",
+    "checks": {
+     "type": true,
+     "topic": true,
+     "impact": true,
+     "title": true,
+     "title_lacks": true,
+     "docs": true,
+     "missing": true
+    },
+    "topic": "question",
+    "impact": "low",
+    "title": "[General] Ask whether the lists work with Pi-hole v5 or only v6",
+    "step": "Reply with a link to the docs named below.",
+    "docs": [
+     "README.md#what-the-lists-contain"
+    ],
+    "missing": [],
+    "correct": true,
+    "failed": "",
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "held-out-readme-mistake",
+    "type": "bug",
+    "checks": {
+     "type": true,
+     "topic": true,
+     "impact": true,
+     "title": true,
+     "title_lacks": true,
+     "step": true,
+     "missing": true
+    },
+    "topic": "project",
+    "impact": "low",
+    "title": "[Bug] README names the wrong Pi-hole v6 page for lists",
+    "step": "Check the part of the project that the issue names, then fix it or reply.",
+    "docs": [
+     "README.md#add-a-list-to-pi-hole"
+    ],
+    "missing": [],
+    "correct": true,
+    "failed": "",
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "held-out-website-sign-in",
+    "type": "bug",
+    "checks": {
+     "type": true,
+     "topic": true,
+     "impact": true,
+     "title": true,
+     "title_lacks": true,
+     "missing": true
+    },
+    "topic": "website",
+    "impact": "medium",
+    "title": "[Bug] GitHub sign in on Zach's Lists redirects to start page",
+    "step": "The website answers the bot now, so ask the reporter whether it still happens.",
+    "docs": [],
+    "missing": [],
+    "correct": true,
+    "failed": "",
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "held-out-ipv6-idea",
+    "type": "enhancement",
+    "checks": {
+     "type": true,
+     "topic": true,
+     "impact": true,
+     "title": true,
+     "title_lacks": true,
+     "step": true,
+     "missing": true
+    },
+    "topic": "feature",
+    "impact": "low",
+    "title": "[Feature] Add IPv6 :: entries for every host in lists",
+    "step": "Decide whether the project should do this, and reply.",
+    "docs": [],
+    "missing": [],
+    "correct": true,
+    "failed": "",
+    "error": "",
+    "refusal": false
+   },
+   {
+    "id": "held-out-list-shrank",
+    "type": "bug",
+    "checks": {
+     "type": true,
+     "topic": true,
+     "impact": true,
+     "title": true,
+     "title_lacks": true,
+     "missing": true
+    },
+    "topic": "lists",
+    "impact": "medium",
+    "title": "[Bug] malicious.txt dropped from 1.1 million entries to 480,000",
+    "step": "The files download for the bot, so look into what the reporter describes, and ask the reporter whether it still happens.",
+    "docs": [
+     "README.md#how-it-works"
+    ],
+    "missing": [],
+    "correct": true,
+    "failed": "",
+    "error": "",
+    "refusal": false
+   }
+  ]
+ },
+ "cost": {
+  "classification": {
+   "calls": 98,
+   "input_tokens": 168523,
+   "output_tokens": 3627,
+   "usd": 0.01867
+  },
+  "title": {
+   "calls": 70,
+   "input_tokens": 134304,
+   "output_tokens": 1376,
+   "usd": 0.01412
+  },
+  "general": {
+   "calls": 21,
+   "input_tokens": 184006,
+   "output_tokens": 6497,
+   "usd": 0.02165
+  },
+  "total": {
+   "calls": 189,
+   "input_tokens": 486833,
+   "output_tokens": 11500,
+   "usd": 0.05444
+  }
+ }
+}

@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 
-TYPE_LABELS = {"blocklist", "whitelist", "bug", "enhancement"}
+TYPE_LABELS = {"blocklist", "whitelist", "bug", "enhancement", "general"}
 IMPACT_LABELS = {"high": "impact: high", "medium": "impact: medium", "low": "impact: low"}
 NEEDS_INFO = "needs info"
 KIND_BY_LABEL = {"blocklist": "block", "whitelist": "allow"}
@@ -19,6 +19,15 @@ For a block request:
   low: weak evidence, tiny reach, or a minor nuisance.
 For a bug: high if the lists or the build are broken for everyone, medium if some users are
 affected, low if cosmetic. For a feature request: usually low unless many users would benefit.
+"""
+GENERAL_IMPACT_RUBRIC = """\
+For an issue that is not about one domain, impact says what is at stake for the people who use the
+lists if nobody acts on it. The tone, the length and the form of the issue say nothing about that.
+  high: a source of many feeds is gone, stale or moved, a list cannot be downloaded or is badly
+        wrong, or the build is broken. Everyone who uses the lists is affected.
+  medium: one feed or one of the smaller lists has a problem, a download fails for the reporter but
+        works for the bot, the website is down, or a change would help many users.
+  low: a question, thanks, a wording or docs fix, or a change that few users would notice.
 """
 
 
@@ -45,14 +54,14 @@ def plan_type(current: set[str], suggested: str | None, reason: str) -> LabelPla
     return plan
 
 
-def plan_impact(current: set[str], impact: str | None, reason: str) -> LabelPlan:
+def plan_impact(current: set[str], impact: str | None, reason: str, measured: bool = False) -> LabelPlan:
     plan = LabelPlan()
     label = IMPACT_LABELS.get(impact or "")
     if label is None or label in current:
         return plan
     plan.add.add(label)
     plan.remove |= current & set(IMPACT_LABELS.values())
-    plan.notes.append(f"{label}: the AI's estimate")
+    plan.notes.append(f"{label}: {'set from what the bot measured' if measured else "the AI's estimate"}")
     return plan
 
 

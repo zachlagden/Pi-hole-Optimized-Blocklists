@@ -1,6 +1,6 @@
 # Prompt evals for the triage bot
 
-A developer tool that scores the bot's seven prompts against closed issues whose outcome is known. It calls the real Claude API, so it costs money and CI never runs it. Run it before and after any change to a prompt, a JSON schema or an effort level.
+A developer tool that scores the bot's nine prompts against closed issues whose outcome is known. It calls the real Claude API, so it costs money and CI never runs it. Run it before and after any change to a prompt, a JSON schema or an effort level.
 
 ## What it measures
 
@@ -9,9 +9,12 @@ A developer tool that scores the bot's seven prompts against closed issues whose
 | `review` | 28 closed issues in `cases.json` | What the maintainer did, read from each issue's closing comments and the entry he wrote |
 | `classify` | Every issue in the repository, as filed | The type label the issue ended with |
 | `titles` | Every issue in the repository, with its first title | The title the maintainer set by hand |
+| `general` | 23 issues that are not about one domain, or were filed on the wrong form, in `general_cases.json`. Six are real and 17 are fictional | Written with the cases, after what the maintainer did on the real ones |
 | `useful`, `audience`, `extraction`, `fp_review` | Fictional cases in `small_sets.json` | Written with the cases |
 
 Each review case scores two answers. `raw` is the recommendation the model returned. `published` is what `ai_review.for_publication` lets through, which is what a reporter would read. Each row also records the observations the model cited as support (`raw_supporting`) and, when one of the bot's own checks in `triage/basis.py` carried the published answer, its sentence (`basis`). A recommendation is `exact` when it matches the maintainer's decision, `acceptable` when the case lists it as a reasonable first answer (for example asking for more on a request the maintainer also queried), and `wrong` otherwise. The summary also counts refusals, failed calls, suggested entries that match the maintainer's host and scope, confidence against correctness, tokens and cost.
+
+A `general` case runs the whole path for such an issue: the type, the report and the title. It passes when every check it names passes: the type, the topic, the impact, words the title must have or must not have, the suggested next step, the docs section and what the report calls missing. A case whose type should be a domain type stops after the type.
 
 ## Frozen evidence
 
@@ -25,6 +28,8 @@ Each review case scores two answers. `raw` is the recommendation the model retur
 - DNS, HTTP probes, the browser capture, RDAP and the Wayback Machine are read live on the day of the snapshot.
 - A case whose site changed between the report and the snapshot can pin the site in `cases.json` under `site`: the DNS answer, the status and title every probe returned, and the browser outcome, all copied from the bot's report on the issue. #272 does, because the registrar suspended its domain a few hours after the report.
 
+The evidence of a `general` case is in `general_cases.json` itself, so it needs no snapshot. It holds what the bot measures: each feed's date and entry count, the repository, the build, the lists and the linked pages. #285 holds the state when it was filed on 31 December 2026, with the feeds on jsDelivr. The feed copies were read an hour later, while jsDelivr still served the same files. GitHub had restored the account by then, so the missing repository is pinned from reports of that day, and the mirror's page is pinned as it was at 18:12 UTC. The other real cases use the last build before the issue, the website's error as the reporter described it, and lists that download, as the maintainer found them.
+
 ## Run it
 
 ```bash
@@ -37,7 +42,7 @@ uv run python -m evals run --name my-change
 
 `snapshot` needs the `gh` CLI signed in, and Chromium for Playwright. `run` scores the prompts in the working tree at the effort levels the code sets. `--effort` overrides the review call's effort, `--small-effort` overrides the effort of every other call, `--only review,titles` limits the sets and `--issue 238` limits the review cases. Each run writes `results/<name>.json` and adds a line to `results/spend.csv`.
 
-A full run makes about 175 calls and cost $0.08 with the baseline prompts at `medium`: 534,000 input tokens and 53,000 output tokens at $0.10 and $0.50 a million. A review call costs about a fifth of a cent. The runner refuses to start once `results/spend.csv` adds up to $5.
+A full run makes about 240 calls and costs about $0.11 at $0.10 and $0.50 a million input and output tokens. With the baseline prompts at `medium` and no `general` set it was 175 calls and $0.08. A review call costs about a fifth of a cent. The runner refuses to start once `results/spend.csv` adds up to $5.
 
 A run that names only some sets merges into an existing `results/<name>.json`.
 
@@ -52,6 +57,7 @@ A run that names only some sets merges into an existing `results/<name>.json`.
 - Ground truth is one maintainer's decision, and some decisions are debatable. `cases.json` says so in the case's note.
 - The first run on an issue has no comments, so the eval does not cover re-runs or the previous-review input.
 - No case covers a block request for a host that is blocked but missing from the requested category's list. A dry run on #177 as it stands today is the check for that state.
+- Several of the prompt examples for general issues resemble cases in the `general` set, #285 among them, so its score is flattered. The eight cases whose ids start with `held-out` were written after the prompts were settled, and later wording changes were checked against them too.
 - The small sets are fictional and short. They catch regressions, not subtle quality changes.
 - The baseline title prompt took five of its examples from issues in the title set, so its 55 of 71 is flattered. The examples are fictional now.
 - Some ground truth rests on evidence the snapshot does not hold. The maintainer asked for proof on #57 because of reputation-site scores the bot never collects.
@@ -111,3 +117,20 @@ With the wording that shipped, eight repeats each of #272, #147, #52, #112, #35 
 The report's wording changed, and some of that text is also what the model reads: the signals, the archive history sentence and the sentence about an example page that could not be read. The observation facts the model reads did not change, because the plain sentences are a separate public text. `results/plain-wording.json` holds one review run. `main` before the change and two runs with it gave the same answer on every one of the 28 cases: published 19 exact, 7 acceptable and 2 wrong, and the model's own 21, 6 and 1.
 
 A snapshot is a pickle of the evidence, so it lacks any field added to the evidence classes after it was taken. The loader fills such a field from its default, which keeps old snapshots usable when a field is added.
+
+## After the general triage
+
+Issues that are not about one domain now get their own review prompt (`general_review.py`) and their own title prompt (`general_title.py`). The review, title, usefulness and audience prompts for domain issues did not change, so the `review` set was not run again. The classification prompt changed: it gained the type `general` and a sentence that keeps a blocked site or app in `whitelist`. `results/general-issues.json` holds one run.
+
+| | `main` | With the change |
+|---|---|---|
+| Classification, 75 issues | 75 correct in 2 runs | 75 correct in the last 3 runs |
+| Impact that matches the final label | 48 and 50 | 47, 46 and 53 |
+| Titles, exact, 74 issues | 59, 59 and 58 | 59, 59 and 59 |
+| General issues, 23 cases | not covered | 23 and 23 with the final wording |
+
+#285 counts as `general` in the classification set, although the issue still has the label `bug`, and it is left out of the title set because nobody set its title by hand.
+
+The general cases vary from run to run. Earlier wordings scored 20 to 23 of 23, and the failures were nearly all in what the report calls missing. On their first two runs the eight held-out cases scored 7 and 8. The failure was a mistake in the README filed as a bug and sorted as `general`, and the definition of a bug now names the README.
+
+An example with an impact in the classification prompt moves the impact of domain issues. With "Impact high" on the example for a source that moved, the matches fell from 48 to between 40 and 44. The example has no impact for that reason.

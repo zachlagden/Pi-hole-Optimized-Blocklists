@@ -9,6 +9,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
+from evals.general import general_case, load_cases
 from evals.snapshot import HERE, REPO, all_issue_numbers, issue_as_filed, load_snapshot
 from triage import ai_review, domain_extraction, fp_review, titles
 from triage.issue_form import from_issue
@@ -18,7 +19,9 @@ RESULTS = HERE / "results"
 USD_PER_MILLION = {"input": 0.10, "output": 0.50}
 SPEND_LIMIT_USD = 5.0
 REPORT_NOTE = "VirusTotal recorded scan, figures copied from the bot's earlier report on this issue"
-SETS = ("review", "classify", "titles", "useful", "audience", "extraction", "fp_review")
+SETS = ("review", "classify", "titles", "useful", "audience", "extraction", "fp_review", "general")
+TYPES_NOT_YET_SET = {285: "general"}
+NO_TITLE_BY_HAND = {285}
 calls = threading.local()
 all_calls: list[dict[str, Any]] = []
 lock = threading.Lock()
@@ -153,7 +156,7 @@ def classify_case(number: int, api_key: str) -> dict[str, Any]:
     filed = sorted(label["name"] for label in issue["labels"])
     result = ai_review.classify(issue["title"], issue.get("body") or "", filed, api_key)
     record = last_call()
-    final_type = next((name for name in issue["final_labels"] if name in TYPE_LABELS), "")
+    final_type = TYPES_NOT_YET_SET.get(number) or next((name for name in issue["final_labels"] if name in TYPE_LABELS), "")
     final_impact = next((key for key, label in IMPACT_LABELS.items() if label in issue["final_labels"]), "")
     return {
         "issue": number, "expected": final_type, "got": result.type, "correct": result.type == final_type,
@@ -312,7 +315,7 @@ def run(name: str, review_effort: str | None, small_effort: str | None, only: se
         output["rows"]["classify"] = [row for row in rows if not row["correct"] or row["error"]]
         output["summary"]["classify"] = simple_summary(rows) | {"impact_agrees": sum(row["impact_agrees"] for row in rows)}
     if "titles" in only:
-        rows = pool(title_case, numbers, api_key, workers)
+        rows = pool(title_case, [number for number in numbers if number not in NO_TITLE_BY_HAND], api_key, workers)
         output["rows"]["titles"] = [row for row in rows if not row["exact"]]
         output["summary"]["titles"] = simple_summary(rows, "exact") | {"stem": sum(row["stem"] for row in rows), "model_calls": sum(row["called"] for row in rows)}
     if "useful" in only:
@@ -327,6 +330,9 @@ def run(name: str, review_effort: str | None, small_effort: str | None, only: se
     if "fp_review" in only:
         rows = fp_review_set(small["fp_review"], api_key)
         output["rows"]["fp_review"], output["summary"]["fp_review"] = rows, simple_summary(rows)
+    if "general" in only:
+        rows = pool(general_case, [case for case in load_cases() if not issues or case.get("issue") in issues], api_key, workers)
+        output["rows"]["general"], output["summary"]["general"] = rows, simple_summary(rows)
     by_label: dict[str, list[dict[str, Any]]] = {}
     for record in all_calls:
         by_label.setdefault(record["label"], []).append(record)

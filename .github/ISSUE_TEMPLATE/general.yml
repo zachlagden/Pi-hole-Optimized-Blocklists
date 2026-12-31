@@ -1,0 +1,26 @@
+name: General
+description: Ask a question, give a heads-up, or say anything the other forms do not cover
+title: "[General] "
+labels: ["general"]
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for getting in touch. Write it in your own words, and it can be as short as you like.
+
+  - type: textarea
+    id: message
+    attributes:
+      label: What would you like to say?
+      description: A question, news about one of the blocklists used here, or anything else.
+    validations:
+      required: true
+
+  - type: textarea
+    id: links
+    attributes:
+      label: Links
+      description: Pages that show or explain it, if you have any. A bot reads them, and some sites such as Reddit do not let it in, so please also say in a few words what they show.
+    validations:
+      required: false

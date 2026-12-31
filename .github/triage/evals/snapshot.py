@@ -27,7 +27,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 SNAPSHOTS = HERE / "snapshots"
 REPOSITORY = "zachlagden/Pi-hole-Optimized-Blocklists"
-TRACKED = ("custom", "whitelist.txt", "blocklists.conf")
+TRACKED = ("custom", "whitelist.txt", "blocklists.conf", "README.md", "CONTRIBUTING.md")
 VT_RE = re.compile(
     r"\[VirusTotal `(?P<domain>[^`]+)`\]\([^)]*\): (?P<malicious>\d+) malicious, (?P<suspicious>\d+) suspicious of "
     r"(?P<total>\d+), last scanned (?P<scanned>[0-9-]+|unknown)\. Flagged by: (?P<engines>[^\n]*)"

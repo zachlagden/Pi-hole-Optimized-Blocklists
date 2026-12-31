@@ -11,6 +11,7 @@ from triage.issue_form import IssueRequest
 from triage.state import MAX_STORED_BODY, TriageState, body_diff, body_sha
 
 COSMETIC_WORDS = {"sadly", "unfortunately", "thanks", "thank", "you", "please"}
+NOT_ONE_DOMAIN = "a problem, news, an idea or a question about the project or its sources, not about one domain"
 PLACEHOLDER_RE = re.compile(r"(?im)^\s*(?:_?no response_?|n/a|none|[-_]+)\s*$")
 
 
@@ -40,6 +41,8 @@ def describe_trigger(body_changed: bool, comments: list[ThreadComment]) -> str:
 def new_urls(request: IssueRequest, comments: list[ThreadComment], state: TriageState) -> list[str]:
     domain = request.domain or state.domain
     text = "\n".join([request.body] + [comment.body for comment in comments])
+    if request.kind == "other":
+        return [url for url in live.extracted_urls(text) if url not in state.seen_urls]
     return [url for url in live.quoted_urls(text, domain, limit=10) if url not in state.seen_urls]
 
 
@@ -57,7 +60,7 @@ def is_cosmetic_edit(state: TriageState, new_body: str) -> bool:
 def _ai_verdict(request: IssueRequest, state: TriageState, body_changed: bool, comments: list[ThreadComment], api_key: str) -> tuple[bool, str, str]:
     context = {
         "domain": state.domain,
-        "request": request.kind,
+        "request": NOT_ONE_DOMAIN if request.kind == "other" else request.kind,
         "last_suggestion": state.recommendation,
         "open_questions": state.questions,
         "history": state.history[-3:],
@@ -89,7 +92,8 @@ def check(issue: dict[str, object], request: IssueRequest, thread: list[ThreadCo
     if request.domain and state.domain and request.domain != state.domain:
         return Check(True, trigger, f"the reported domain changed from {state.domain} to {request.domain}")
     if urls := new_urls(request, comments, state):
-        return Check(True, trigger, "new URL on the reported domain: " + urls[0])
+        where = "new link in the issue: " if request.kind == "other" else "new URL on the reported domain: "
+        return Check(True, trigger, where + urls[0])
     if not api_key:
         return Check(True, trigger, "no AI key to judge usefulness")
     useful, reason, ai_error = _ai_verdict(request, state, body_changed, comments, api_key)

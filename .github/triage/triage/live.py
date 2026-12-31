@@ -145,6 +145,7 @@ class BoundedResponse:
     headers: httpx.Headers = field(default_factory=httpx.Headers)
     body: bytes = b""
     error: str | None = None
+    truncated: bool = False
 
     @property
     def text(self) -> str:
@@ -167,7 +168,10 @@ def safe_url(url: str) -> bool:
         return False
 
 
-def bounded_get(client: httpx.Client, start: str, max_body: int = MAX_BODY, max_redirects: int = MAX_REDIRECTS, budget: RequestBudget | None = None) -> BoundedResponse:
+def bounded_get(
+    client: httpx.Client, start: str, max_body: int = MAX_BODY, max_redirects: int = MAX_REDIRECTS,
+    budget: RequestBudget | None = None, start_only: bool = False,
+) -> BoundedResponse:
     budget = budget if budget is not None else RequestBudget()
     result = BoundedResponse()
     url = start
@@ -194,13 +198,17 @@ def bounded_get(client: httpx.Client, start: str, max_body: int = MAX_BODY, max_
                     result.error = "encoded response not accepted within byte budget"
                     return result
                 length = response.headers.get("content-length", "")
-                if length.isdigit() and int(length) > max_body:
+                if not start_only and length.isdigit() and int(length) > max_body:
                     result.error = "response exceeds byte limit"
                     return result
                 chunks: list[bytes] = []
                 size = 0
                 for chunk in response.iter_raw():
                     size += len(chunk)
+                    if start_only and size > max_body:
+                        result.body = b"".join([*chunks, chunk])[:max_body]
+                        result.truncated = True
+                        return result
                     if size > max_body or time.monotonic() >= budget.deadline:
                         result.error = "response exceeds byte or time limit"
                         return result

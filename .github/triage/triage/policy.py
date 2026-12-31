@@ -82,6 +82,20 @@ REFERENCE_HOSTS = {
     "pi-hole.net",
 }
 
+DISCUSSION_HOSTS = {
+    "discord.com",
+    "discord.gg",
+    "imgur.com",
+    "news.ycombinator.com",
+    "redd.it",
+    "reddit.com",
+    "t.co",
+    "twitter.com",
+    "x.com",
+    "youtu.be",
+    "youtube.com",
+}
+
 PLATFORM_ALLOW_EXCEPTIONS = {
     "myaddr.io": "addr.tools dynamic DNS, allowed for every user deliberately, #84",
     "myaddr.tools": "addr.tools dynamic DNS, allowed for every user deliberately, #84",

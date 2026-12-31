@@ -41,6 +41,7 @@ REQUEST_PROBLEMS = (
     ("image validation failed", "the image could not be read"),
     ("linked file is not plain text", "the linked file is not plain text"),
     ("unsupported corroborating content type", "the link is not a web page, a text file or a registration record"),
+    ("not a blocklist file", "the answer is not a blocklist file"),
     ("challenge or insufficient", "the link answered with a bot challenge or an empty page"),
     ("pull request, not an issue", "the reference is a pull request, not an issue"),
     ("not an html page", "the address is not a web page"),
@@ -67,6 +68,10 @@ CHECK_FAILURES = (
     ("live fetch", "The page requests failed"),
     ("fetch ", "The request for a URL quoted in the issue failed"),
     ("example pages", "The reporter's example pages could not be checked"),
+    ("source check", "The feeds of a source that the issue names could not be checked"),
+    ("GitHub repository", "A source's GitHub repository could not be looked up, so whether it still exists is unknown"),
+    ("last build", "The result of the last list build could not be read"),
+    ("website", "The Zach's Lists website could not be checked"),
     ("referenced materials", "The links from the issue could not be read"),
     ("reporter lookup", "The reporter's other issues could not be looked up"),
 )

@@ -6,7 +6,7 @@ Instructions for Claude Code sessions working in this repository.
 
 Deduplicated blocklists for Pi-hole, rebuilt once a week. The build downloads the upstream feeds named in `blocklists.conf`, runs the [Pi-hole-Blocklist-Optimizer](https://github.com/zachlagden/Pi-hole-Blocklist-Optimizer) Rust binary over them, removes every host that `whitelist.txt` allows, and commits the result to `lists/`. Users point Pi-hole at the files in `lists/`, which Git LFS stores.
 
-People open issues to ask for a host to be blocked or to report a false positive. A bot, the Python package in `.github/triage`, collects evidence on each issue, and the maintainer decides with a one-line command.
+People open issues to ask for a host to be blocked, to report a false positive, or to report a problem, share news or ask something about the project. A bot, the Python package in `.github/triage`, collects evidence on each issue, and the maintainer decides with a one-line command.
 
 ## Layout
 
@@ -19,7 +19,7 @@ People open issues to ask for a host to be blocked or to report a false positive
 | `.github/triage/` | The bot, a uv project on Python 3.12: code in `triage/`, offline tests in `tests/`, the prompt evals in `evals/`, and `feed-stats.json`, which holds each feed's size at the last build |
 | `.github/optimizer-pin` | The optimizer version and SHA-256 the build downloads |
 | `.github/readme/` | The README's graphics. `build.py` draws the SVG files from `graphics.json` and rewrites the `<picture>` blocks in `README.md` |
-| `.github/ISSUE_TEMPLATE/` | The four issue forms: block a domain, false positive, bug and feature |
+| `.github/ISSUE_TEMPLATE/` | The five issue forms: block a domain, false positive, bug, feature and general. GitHub shows them in the order of their file names, so `general.yml` comes last. Blank issues are off |
 
 The workflows in `.github/workflows/`:
 
@@ -44,7 +44,11 @@ Where the bot's code is, under `.github/triage/triage/`:
 | `commands.py`, `command_runner.py`, `repo_ops.py` | The maintainer's commands |
 | `buildcheck.py`, `fp_review.py`, `publication.py` | The weekly build's checks |
 | `listparse.py`, `sources.py`, `demotion.py`, `coverage.py`, `published.py` | Read feed lines, whitelist entries and published lists by the optimizer's rules, wildcards and whitelist demotion included |
-| `titles.py`, `lint.py`, `policy.py` | Issue titles, the list checks, and the feeds, engines and thresholds the rules use |
+| `titles.py`, `general_title.py`, `lint.py`, `policy.py` | Issue titles, the prompt for titles that name no domain, the list checks, and the feeds, engines and thresholds the rules use |
+| `general.py`, `general_evidence.py`, `general_review.py` | The triage of an issue that is not about one domain: what it runs, what it checks, and its prompt |
+| `general_facts.py`, `general_steps.py`, `general_report.py` | That triage's sentences, its suggested next step and its report comment |
+| `feed_groups.py`, `feed_copies.py`, `list_header.py`, `source_check.py` | Find the sources an issue names in `blocklists.conf`, and read the date and entry count of a feed here and at an address the issue offers |
+| `docs_index.py` | The README and CONTRIBUTING sections a report can link to |
 | `typosquat.py`, `services.py` | The look-alike check, and the services and their domains it knows |
 
 ## The weekly build
@@ -63,9 +67,27 @@ The build runs the bot's code from `main`. Do not merge a change to `.github/tri
 
 ## How issues are handled
 
-When an issue opens, the bot sets its type label and an impact label, rewrites its title, posts one report comment and pings Discord. The report leads with the request, the listing status (whether this project blocks the host today, and through which feeds) and the signals that point to block or allow. The AI view follows, and the evidence sits in collapsed sections. A re-run updates that one comment.
+When an issue opens, the bot sets its type label and an impact label, rewrites its title, posts one report comment and pings Discord. The type decides which triage runs. The bot changes the type when the form was plainly the wrong one, so a block request on the bug form gets the domain triage.
+
+For a block request or a false positive, the report leads with the request, the listing status (whether this project blocks the host today, and through which feeds) and the signals that point to block or allow. The AI view follows, and the evidence sits in collapsed sections. A re-run updates that one comment.
 
 A re-run happens when the issue body is edited or someone other than the owner comments, and only if the new text adds something. `/retriage` on the issue or `gh workflow run issue-triage.yml -f issue=<n>` forces one.
+
+### Issues that are not about one domain
+
+A bug, feature or general issue gets a report about its subject. The AI picks the subject, the impact, the docs sections and what is missing, each from a fixed set. The bot prints its own measurements and fixed sentences, and never answers the reporter.
+
+- **A source.** The bot matches the names and links in the title, the text and the comments against the feed names, addresses and code owners in `blocklists.conf` and the names in the README's Sources table. The report says how many of the feeds are affected and which lists they go into. For each feed it gives whether it downloads now, the date in its header and its entry count. It also says whether the source's GitHub repository is still online.
+- **An address the issue offers.** The bot looks for the same files there, compares their dates and entry counts with the copies in use, and checks whether the source's own README names that host. It suggests a switch only when every file is there and something is wrong or older at the current address.
+- **The lists, the build and the website.** The report gives the result and date of the last build, and says whether the lists the issue names, or `all_domains.txt`, download now. It checks `lists.zachlagden.uk` when the issue names it.
+- **A question or an idea.** The report links to the README or CONTRIBUTING section that covers it, or says that the docs do not.
+- **A link the bot could not read.** The report names it and gives the reason, and the rest of the issue is still used. Reddit refuses the bot.
+
+Every address from an issue goes through `live.bounded_get`, with its checks for a public host, its redirect limit and its request and time budget. The bot reads only the first 64 KB of a feed file, which holds the header. When a feed states no entry count there and is larger than that, the report uses the count from `feed-stats.json`.
+
+The AI estimates the impact. The bot sets it to high itself when its measurements show a problem with a source of five or more feeds, or a published list that does not download.
+
+### Commands
 
 The maintainer decides by commenting a command on the issue. A command runs only when the comment starts with `/` and comes from the repository owner. A session that uses the maintainer's GitHub login is the owner, so post a command only when he asks for that decision.
 
@@ -104,11 +126,13 @@ Hand edits in a pull request are still right for:
 
 ## Issue titles
 
-Every issue title starts with one of four prefixes, and the bot sets the title when it triages:
+Every issue title starts with one of five prefixes, and the bot sets the title when it triages:
 
 - `[False Positive] <domain> (<service>)`
 - `[Block] <domain> (<category>)`
-- `[Bug] <summary>` and `[Feature] <summary>`
+- `[Bug] <summary>`, `[Feature] <summary>` and `[General] <summary>`
+
+A title says what the issue is about, as the reporter means it. It never describes the form, the text of the issue or a missing detail. When the subject is unclear, the title is the reporter's own words behind the prefix.
 
 An issue about several domains names the first and counts the rest, as in `[Block] clicks.example.com and 14 more (tracking)`. A title is at most 79 characters, and the service or summary is in sentence case with no trailing full stop. Use this form when you open or rename an issue. The bot never overwrites a title someone edited by hand.
 
@@ -125,7 +149,7 @@ An issue about several domains names the first and counts the rest, as in `[Bloc
 - A failed lookup reads as "unknown" or "not checked", never as absent. That covers the feeds, the published lists, the CNAME chain, the archive history and the Tranco rank.
 - When `ANTHROPIC_API_KEY` is missing or a call fails, the evidence report is still posted and the Discord message says what happened.
 
-The same model also classifies new issues, writes the service name or summary in a title, judges whether new activity is worth a re-run, finds the domain when the form field has none, picks the audience of an `/allow` reply and reviews the weekly build's new blocks.
+The same model also classifies new issues, reads the subject of an issue that is not about one domain, writes the service name or summary in a title, judges whether new activity is worth a re-run, finds the domain when the form field has none, picks the audience of an `/allow` reply and reviews the weekly build's new blocks.
 
 ## Testing
 
@@ -141,7 +165,7 @@ uv run python -m triage lint
 - `triage lint` checks `blocklists.conf`, `custom/*.txt` and `whitelist.txt`. The bot's commands run the same checks before they write.
 - A local dry run prints the report without posting: `uv run python -m triage issue <n> --dry-run`. It needs `GITHUB_TOKEN`, and `ANTHROPIC_API_KEY` unless you pass `--no-ai`. `VIRUSTOTAL_API_KEY` is optional. It uses a GitHub client that refuses every write.
 - The same dry run in Actions uses the real secrets: `gh workflow run issue-triage.yml -f issue=<n> -f dry_run=true`. It posts nothing, prints the report and the title it would set to the log, and fails when an AI call was unavailable or the key is missing.
-- `evals/` scores the prompts against 28 closed issues and a few small sets. It calls the real API, so it costs money and CI never runs it. Run it before and after any change to a prompt, a JSON schema or an effort level, and compare both the published scores and the model's own. `uv run python -m evals snapshot` collects the evidence once, reading each site live, and `uv run python -m evals run --name <label>` scores the working tree. A full run costs about $0.08 and `--only review` about $0.05. Every run adds a line to `evals/results/spend.csv`, and the runner refuses to start once that file adds up to $5. `evals/README.md` has the cases, the results so far and the weaknesses.
+- `evals/` scores the prompts against 28 closed domain issues, 23 issues that are not about one domain and a few small sets. It calls the real API, so it costs money and CI never runs it. Run it before and after any change to a prompt, a JSON schema or an effort level, and compare both the published scores and the model's own. `uv run python -m evals snapshot` collects the evidence once, reading each site live, and `uv run python -m evals run --name <label>` scores the working tree. A full run costs about $0.11, `--only review` about $0.05 and `--only general` about $0.03. Every run adds a line to `evals/results/spend.csv`, and the runner refuses to start once that file adds up to $5. `evals/README.md` has the cases, the results so far and the weaknesses.
 
 ## Secrets
 
@@ -164,4 +188,4 @@ Everything else uses the Actions `GITHUB_TOKEN`.
 - The dependency pull request, on the branch `chore/uv-lock-upgrade`, is opened with `GH_PAT`, so its checks run. Merge it when `tests`, `lists` and `generated-lists` pass. Dependabot is set up only for GitHub Actions versions, because GitHub rejects its pull requests that change other files under `.github/`.
 - Merge a pull request only after `tests`, `lists` and `generated-lists` pass, and squash it.
 - Write commits and pull request titles as conventional commits, `type(scope): description`. Make one logical change per pull request, on a branch from `main`.
-- The labels are the type (`blocklist`, `whitelist`, `bug`, `enhancement`), the status (`needs info`, `duplicate`, `declined`), the impact (`impact: high`, `impact: medium`, `impact: low`) and `maintenance` for dependency and CI pull requests.
+- The labels are the type (`blocklist`, `whitelist`, `bug`, `enhancement`, `general`), the status (`needs info`, `duplicate`, `declined`), the impact (`impact: high`, `impact: medium`, `impact: low`) and `maintenance` for dependency and CI pull requests.
