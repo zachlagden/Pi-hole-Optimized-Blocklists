@@ -14,6 +14,7 @@ from triage import ai_review, general_review, titles
 from triage.general_title import GENERAL_TITLE_PROMPT
 from triage.github_api import GitHub, ReadOnlyViolation
 from triage.issue_form import from_issue
+from triage.labels import TYPE_LABELS
 from triage.state import TriageState, parse_state
 
 REPO = Path(__file__).resolve().parents[3]
@@ -467,11 +468,26 @@ def test_state_without_title_fields_still_parses() -> None:
     ("block-domain.yml", "blocklist", "[Block] "),
     ("bug_report.yml", "bug", "[Bug] "),
     ("feature_request.yml", "enhancement", "[Feature] "),
+    ("general.yml", "general", "[General] "),
 ])
 def test_issue_forms_start_titles_with_the_standard_prefix(template: str, label: str, title: str) -> None:
     form = yaml.safe_load((REPO / ".github" / "ISSUE_TEMPLATE" / template).read_text())
     assert form["labels"] == [label]
     assert form["title"] == title == titles.TYPE_PREFIXES[label] + " "
+
+
+def test_every_type_has_one_form_and_the_general_form_comes_last() -> None:
+    folder = REPO / ".github" / "ISSUE_TEMPLATE"
+    forms = {path.name: yaml.safe_load(path.read_text()) for path in sorted(folder.glob("*.yml")) if path.name != "config.yml"}
+    assert list(forms)[-1] == "general.yml"
+    assert sorted(label for form in forms.values() for label in form["labels"]) == sorted(TYPE_LABELS) == sorted(titles.TYPE_PREFIXES)
+    assert yaml.safe_load((folder / "config.yml").read_text())["blank_issues_enabled"] is False
+
+
+@pytest.mark.parametrize("template,required", [("bug_report.yml", ["description"]), ("general.yml", ["message"])])
+def test_these_forms_ask_for_one_thing(template: str, required: list[str]) -> None:
+    form = yaml.safe_load((REPO / ".github" / "ISSUE_TEMPLATE" / template).read_text())
+    assert [field["id"] for field in form["body"] if (field.get("validations") or {}).get("required")] == required
 
 
 @pytest.mark.parametrize("reply", [
