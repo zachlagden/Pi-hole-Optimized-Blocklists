@@ -1,5 +1,5 @@
 # Zach's Lists - Default Whitelist
-# Last Updated: 31/12/2026 - Allowed 284 popular sites that the feeds block by mistake
+# Last Updated: 01/01/2027 - Allowed the Paramount+ video hosts
 #
 # A bare entry also allows every subdomain. For a shared hosting platform (GitHub Pages, S3,
 # Cloud Storage, CDN edge hostnames) that would unblock every customer site on it, including
@@ -505,6 +505,18 @@ npr-news.streaming.adswizz.com
 # CBSI / CBS
 om.cbsi.com
 vidtech.cbsinteractive.com
+
+# Paramount+ (video playback, and the CDN hosts its video addresses resolve through)
+vod.pplus.paramount.tech
+vod.vtg.paramount.tech
+splice.paramountplus.com
+splice-media.paramountplus.com
+vod-gcs-cedexis.cbsaavideo.com
+entclips.cbsaavideo.com
+airspace-cdn.cbsivideo.com
+as.ns1.cbsivideo.com
+dg-fa.rspcdn.net
+dg-fa-h1.rspcdn.net
 
 # Giphy
 giphy.com
